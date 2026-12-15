@@ -2,11 +2,11 @@
 // عدّل فقط روابط الـ API داخل AppSettings حسب مشروعك.
 
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../utils/app_settings.dart';
 import '../utils/session_store.dart';
@@ -102,7 +102,7 @@ class UserProvider with ChangeNotifier {
     required String name,
     required String phone,
     required String email,
-    File? imageFile,
+    XFile? imageFile,
   }) async {
     isSaving = true;
     error = null;
@@ -147,11 +147,21 @@ class UserProvider with ChangeNotifier {
             Uri.parse('${AppSettings.serverurl}/user/addImageProfile/$uid');
 
         final request = http.MultipartRequest('POST', uploadUrl);
+        final imageBytes = await imageFile.readAsBytes();
+        final extension = imageFile.name.split('.').last.toLowerCase();
+        final subtype = switch (extension) {
+          'png' => 'png',
+          'gif' => 'gif',
+          'webp' => 'webp',
+          'jpg' || 'jpeg' => 'jpeg',
+          _ => 'jpeg',
+        };
         request.files.add(
-          await http.MultipartFile.fromPath(
+          http.MultipartFile.fromBytes(
             'image',
-            imageFile.path,
-            contentType: MediaType('image', 'jpeg'),
+            imageBytes,
+            filename: imageFile.name,
+            contentType: MediaType('image', subtype),
           ),
         );
 

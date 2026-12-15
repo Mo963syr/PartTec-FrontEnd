@@ -67,6 +67,27 @@ class _GroupedOrdersPageState extends State<GroupedOrdersPage>
     }
   }
 
+  Widget _customerAvatar(String imageUrl) {
+    const size = 50.0;
+    const size1 = 80.0;
+    return CircleAvatar(
+      radius: size / 2,
+      backgroundColor: Colors.blue.shade50,
+      child: ClipOval(
+        child: imageUrl.isEmpty
+            ? Icon(Icons.person, color: Colors.blue.shade800)
+            : Image.network(
+                imageUrl,
+                width: size,
+                height: size,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) =>
+                    Icon(Icons.person, color: Colors.blue.shade800),
+              ),
+      ),
+    );
+  }
+
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
@@ -136,6 +157,11 @@ class _GroupedOrdersPageState extends State<GroupedOrdersPage>
                             final name =
                                 (customer['name'] ?? 'مستخدم غير معروف')
                                     .toString();
+                            final profileImage = (customer['profileImage'] ??
+                                    customer['imageUrl'] ??
+                                    '')
+                                .toString()
+                                .trim();
                             final phoneNumber = (customer['phoneNumber'] ??
                                     customer['phone'] ??
                                     customer['mobile'] ??
@@ -151,11 +177,7 @@ class _GroupedOrdersPageState extends State<GroupedOrdersPage>
                               elevation: 1,
                               color: Colors.white,
                               child: ExpansionTile(
-                                leading: CircleAvatar(
-                                  backgroundColor: Colors.blue.shade50,
-                                  child: Icon(Icons.person,
-                                      color: Colors.blue.shade800),
-                                ),
+                                leading: _customerAvatar(profileImage),
                                 title: Text(name,
                                     style: const TextStyle(
                                         fontWeight: FontWeight.bold)),

@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
@@ -23,7 +23,8 @@ class _ProfilePageState extends State<ProfilePage> {
   bool _filledOnce = false;
 
   final ImagePicker _picker = ImagePicker();
-  File? _pickedImageFile;
+  XFile? _pickedImageFile;
+  Uint8List? _pickedImageBytes;
 
   @override
   void initState() {
@@ -78,7 +79,12 @@ class _ProfilePageState extends State<ProfilePage> {
       maxWidth: 1400,
     );
     if (x == null) return;
-    setState(() => _pickedImageFile = File(x.path));
+    final bytes = await x.readAsBytes();
+    if (!mounted) return;
+    setState(() {
+      _pickedImageFile = x;
+      _pickedImageBytes = bytes;
+    });
   }
 
   Future<void> _save() async {
@@ -117,8 +123,8 @@ class _ProfilePageState extends State<ProfilePage> {
 
     ImageProvider? avatarProvider;
 
-    if (_pickedImageFile != null) {
-      avatarProvider = FileImage(_pickedImageFile!);
+    if (_pickedImageBytes != null) {
+      avatarProvider = MemoryImage(_pickedImageBytes!);
     } else if (userProv.profile?.imageUrl != null &&
         userProv.profile!.imageUrl!.trim().isNotEmpty) {
       avatarProvider = NetworkImage(userProv.profile!.imageUrl!);

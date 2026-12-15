@@ -41,7 +41,6 @@ class _KiaPartAddPageState extends State<KiaPartAddPage> {
 
   final List<String> years = [
     ...List.generate(2027 - 2000 + 1, (index) => '${2000 + index}'),
-    _manualOption,
   ];
   final List<String> partsList = [
     'فلتر هواء',
@@ -75,14 +74,13 @@ class _KiaPartAddPageState extends State<KiaPartAddPage> {
   String? selectedModel;
   String? selectedYear;
   String? selectedPart;
-  String? selectedCategory;
-  String? selectedStatus;
+  String? selectedCategory = 'محرك';
+  String? selectedStatus = 'مستعمل';
   String selectedWarehouse = _defaultWarehouse;
 
-  // الوضع اليدوي الافتراضي للموديل وسنة الصنع واسم القطعة
+  // الوضع اليدوي الافتراضي للموديل واسم القطعة
   bool isCustomBrand = false;
   bool isCustomModel = true;
-  bool isCustomYear = true;
   bool isCustomPart = true;
   bool isCustomCategory = false;
   bool isCustomStatus = false;
@@ -90,7 +88,6 @@ class _KiaPartAddPageState extends State<KiaPartAddPage> {
 
   final customBrandController = TextEditingController();
   final customModelController = TextEditingController();
-  final customYearController = TextEditingController();
   final customPartController = TextEditingController();
   final customCategoryController = TextEditingController();
   final customStatusController = TextEditingController();
@@ -138,7 +135,6 @@ class _KiaPartAddPageState extends State<KiaPartAddPage> {
     countController.dispose();
     customBrandController.dispose();
     customModelController.dispose();
-    customYearController.dispose();
     customPartController.dispose();
     customCategoryController.dispose();
     customStatusController.dispose();
@@ -150,8 +146,7 @@ class _KiaPartAddPageState extends State<KiaPartAddPage> {
       isCustomBrand ? customBrandController.text.trim() : (selectedBrand ?? '');
   String get _finalModel =>
       isCustomModel ? customModelController.text.trim() : (selectedModel ?? '');
-  String get _finalYear =>
-      isCustomYear ? customYearController.text.trim() : (selectedYear ?? '');
+  String get _finalYear => selectedYear ?? '';
   String get _finalPart =>
       isCustomPart ? customPartController.text.trim() : (selectedPart ?? '');
   String get _finalCategory => isCustomCategory
@@ -876,27 +871,26 @@ class _KiaPartAddPageState extends State<KiaPartAddPage> {
                 ),
                 const SizedBox(height: AppSpaces.md),
 
-                // سنة الصنع: يدوي افتراضياً مع إمكانية التحديد من القائمة
-                _buildDefaultManualWithQuickPick(
-                  fieldKey: 'year',
-                  label: 'سنة الصنع',
-                  quickItems: years,
-                  selectedQuickValue: selectedYear,
-                  isManualMode: isCustomYear,
-                  manualController: customYearController,
-                  manualHint: 'اكتب سنة الصنع يدوياً (أرقام فقط)',
-                  isNumericOnly: true,
-                  onQuickSelected: (val) {
-                    setState(() {
-                      selectedYear = val;
-                      if (val != null) {
-                        customYearController.text = val;
-                      }
-                    });
-                  },
-                  onEnableManual: () {
-                    setState(() => isCustomYear = !isCustomYear);
-                  },
+                // سنة الصنع اختيار من القائمة فقط.
+                DropdownButtonFormField<String>(
+                  value: years.contains(selectedYear) ? selectedYear : null,
+                  isExpanded: true,
+                  decoration: InputDecoration(
+                    labelText: 'سنة الصنع',
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  items: years
+                      .map((year) => DropdownMenuItem<String>(
+                            value: year,
+                            child: Text(year),
+                          ))
+                      .toList(),
+                  onChanged: (year) => setState(() => selectedYear = year),
+                  validator: (year) => year == null || year.isEmpty
+                      ? 'يرجى اختيار سنة الصنع'
+                      : null,
                 ),
                 const SizedBox(height: AppSpaces.md),
 

@@ -127,6 +127,26 @@ class _SellerOrderDetailsPageState extends State<SellerOrderDetailsPage> {
     return 'الآن';
   }
 
+  Widget _customerAvatar(String imageUrl) {
+    const size = 20.0;
+    return CircleAvatar(
+      radius: size / 2,
+      backgroundColor: Colors.grey.shade200,
+      child: ClipOval(
+        child: imageUrl.isEmpty
+            ? const Icon(Icons.person, size: size, color: Colors.grey)
+            : Image.network(
+                imageUrl,
+                width: size,
+                height: size,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) =>
+                    const Icon(Icons.person, size: size, color: Colors.grey),
+              ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final order =
@@ -136,6 +156,12 @@ class _SellerOrderDetailsPageState extends State<SellerOrderDetailsPage> {
     final status = (order['status'] ?? '').toString();
     final createdAt = _timeAgo((order['createdAt'] ?? '').toString());
     final customer = (order['customer'] as Map?) ?? {};
+    final customerProfileImage = (customer['profileImage'] ??
+            customer['imageUrl'] ??
+            order['profileImage'] ??
+            '')
+        .toString()
+        .trim();
     final customerPhone = (customer['phoneNumber'] ??
             customer['phone'] ??
             customer['mobile'] ??
@@ -188,7 +214,7 @@ class _SellerOrderDetailsPageState extends State<SellerOrderDetailsPage> {
                   children: [
                     Row(
                       children: [
-                        const Icon(Icons.person, size: 17),
+                        _customerAvatar(customerProfileImage),
                         const SizedBox(width: 6),
                         Text(
                           'الزبون: ${widget.customerName}',
