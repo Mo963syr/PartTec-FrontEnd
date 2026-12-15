@@ -17,7 +17,7 @@ class Part {
   final List<String> images;
 
   // رابط السيرفر الأساسي
-  static const String baseUrl = 'http://187.124.131.209/';
+  static const String baseUrl = 'https://moafaqaqeed.tech/';
 
   Part({
     required this.id,

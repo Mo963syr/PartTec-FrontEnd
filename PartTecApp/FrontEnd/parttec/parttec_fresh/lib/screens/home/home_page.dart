@@ -17,6 +17,7 @@ import '../order/user_delivered_orders_page.dart';
 import '../auth/auth_page.dart';
 import 'package:carousel_slider/carousel_slider.dart';
 import '../../utils/session_store.dart';
+import '../../utils/auth_guard.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -72,6 +73,7 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
     {'label': 'نظام التعليق', 'icon': Icons.sync_alt},
   ];
   int _selectedCategoryIndex = 0;
+  bool _isGuest = true;
   final _scaffoldKey = GlobalKey<ScaffoldState>();
   LatLng? _pinnedLocation;
 
@@ -290,6 +292,9 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
   }
 
   Future<void> _pinUserLocationToProfile() async {
+    if (!await AuthGuard.requireLogin(context, action: 'حفظ موقعك في الحساب')) {
+      return;
+    }
     final picked = await _pickLocationOnMap();
     if (picked == null) return;
     await _resolveLocationName(picked.latitude, picked.longitude);
@@ -336,15 +341,20 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
 
     _serialController = TextEditingController();
     _loadPinnedLocation();
+    SessionStore.userId().then((userId) {
+      if (mounted) setState(() => _isGuest = userId == null || userId.isEmpty);
+    });
 
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await _refresh();
-      await Provider.of<HomeProvider>(context, listen: false)
-          .fetchRecommendations();
+      if (!_isGuest) {
+        await Provider.of<HomeProvider>(context, listen: false)
+            .fetchRecommendations();
 
-      final userProv = context.read<UserProvider>();
-      await userProv.fetchMyProfile();
-      await userProv.fetchProfileImage();
+        final userProv = context.read<UserProvider>();
+        await userProv.fetchMyProfile();
+        await userProv.fetchProfileImage();
+      }
     });
   }
 
@@ -357,7 +367,10 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
 
   Future<void> _refresh() async {
     final provider = Provider.of<HomeProvider>(context, listen: false);
-    await provider.fetchUserCars();
+    final userId = await SessionStore.userId();
+    if (userId != null && userId.isNotEmpty) {
+      await provider.fetchUserCars();
+    }
     await provider.fetchAvailableParts();
   }
 
@@ -442,7 +455,9 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
                             IconButton(
                               icon: const Icon(Icons.shopping_cart,
                                   color: Colors.white),
-                              onPressed: () {
+                              onPressed: () async {
+                                if (!await AuthGuard.requireLogin(context,
+                                    action: 'عرض سلة المشتريات')) return;
                                 Navigator.push(
                                   context,
                                   MaterialPageRoute(builder: (_) => CartPage()),
@@ -500,8 +515,15 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
                                       horizontal: 16),
                                   child: _VisibilityToggle(
                                     isPrivate: provider.isPrivate,
-                                    onChanged: (val) =>
-                                        provider.toggleIsPrivate(),
+                                    onChanged: (val) async {
+                                      if (val &&
+                                          !await AuthGuard.requireLogin(context,
+                                              action:
+                                                  'عرض القطع المتوافقة مع سياراتك')) {
+                                        return;
+                                      }
+                                      provider.toggleIsPrivate();
+                                    },
                                   ),
                                 ),
                               ],
@@ -678,7 +700,9 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
                           const SizedBox(width: 16),
                           Expanded(
                             child: Text(
-                              'مرحباً بك\n$userName',
+                              _isGuest
+                                  ? 'تصفح كزائر\n$userName'
+                                  : 'مرحباً بك\n$userName',
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 16,
@@ -697,12 +721,27 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
                   child: ListView(
                     padding: const EdgeInsets.symmetric(horizontal: 2),
                     children: [
+                      if (_isGuest)
+                        drawerItem(
+                          icon: Icons.login,
+                          title: 'تسجيل الدخول أو إنشاء حساب',
+                          subtitle: 'للاستفادة من الشراء وحفظ بياناتك',
+                          color: Colors.lightBlueAccent,
+                          onTap: () {
+                            Navigator.pop(context);
+                            Navigator.of(context).push(MaterialPageRoute(
+                              builder: (_) => const AuthPage(),
+                            ));
+                          },
+                        ),
                       drawerItem(
                         icon: Icons.person,
                         title: 'البروفايل',
                         color: Colors.orange,
                         onTap: () async {
                           Navigator.pop(context);
+                          if (!await AuthGuard.requireLogin(context,
+                              action: 'عرض الملف الشخصي')) return;
                           await context.read<UserProvider>().fetchMyProfile();
                           if (!context.mounted) return;
                           Navigator.push(
@@ -767,9 +806,16 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
                       ),
                       drawerItem(
                         icon: Icons.logout,
-                        title: 'تسجيل الخروج',
+                        title: _isGuest ? 'تسجيل الدخول' : 'تسجيل الخروج',
                         color: Colors.redAccent,
                         onTap: () async {
+                          if (_isGuest) {
+                            Navigator.pop(context);
+                            Navigator.of(context).push(MaterialPageRoute(
+                              builder: (_) => const AuthPage(),
+                            ));
+                            return;
+                          }
                           final ok = await _confirmLogout();
                           if (ok) {
                             Navigator.of(context).pop();
@@ -796,6 +842,8 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
                         title: 'حذف الحساب',
                         color: Colors.red,
                         onTap: () async {
+                          if (!await AuthGuard.requireLogin(context,
+                              action: 'حذف الحساب')) return;
                           final confirm = await showDialog<bool>(
                             context: context,
                             builder: (context) {
@@ -883,7 +931,10 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
             tooltip: "طلب قطعة",
             elevation: 0,
             backgroundColor: Colors.transparent,
-            onPressed: () {
+            onPressed: () async {
+              if (!await AuthGuard.requireLogin(context,
+                  action: 'إرسال طلب قطعة')) return;
+              if (!mounted) return;
               Navigator.push(
                 context,
                 MaterialPageRoute(
@@ -913,64 +964,79 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
       child: SizedBox(
         height: 64,
         child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceAround,
           children: [
-            IconButton(
-              tooltip: 'الإشعارات',
-              icon: Icon(Icons.notifications,
-                  color: _selectedIndex == 0 ? Colors.blue : Colors.grey),
-              onPressed: () => setState(() => _selectedIndex = 0),
+            Expanded(
+              child: IconButton(
+                tooltip: 'الإشعارات',
+                icon: Icon(Icons.notifications,
+                    color: _selectedIndex == 0 ? Colors.blue : Colors.grey),
+                onPressed: () => setState(() => _selectedIndex = 0),
+              ),
             ),
-            IconButton(
-              tooltip: 'طلباتي',
-              icon: Icon(Icons.history,
-                  color: _selectedIndex == 1 ? Colors.blue : Colors.grey),
-              onPressed: () {
-                showModalBottomSheet(
-                  context: context,
-                  isScrollControlled: true,
-                  backgroundColor: Colors.transparent,
-                  builder: (_) => DraggableScrollableSheet(
-                    expand: false,
-                    initialChildSize: 0.88,
-                    maxChildSize: 0.95,
-                    minChildSize: 0.6,
-                    builder: (ctx, controller) => ClipRRect(
-                      borderRadius:
-                          const BorderRadius.vertical(top: Radius.circular(24)),
-                      child: Material(
-                        color: Colors.white,
-                        child: const MyOrdersDashboard(),
+            Expanded(
+              child: IconButton(
+                tooltip: 'طلباتي',
+                icon: Icon(Icons.history,
+                    color: _selectedIndex == 1 ? Colors.blue : Colors.grey),
+                onPressed: () async {
+                  if (!await AuthGuard.requireLogin(context,
+                      action: 'عرض طلباتك')) return;
+                  showModalBottomSheet(
+                    context: context,
+                    isScrollControlled: true,
+                    backgroundColor: Colors.transparent,
+                    builder: (_) => DraggableScrollableSheet(
+                      expand: false,
+                      initialChildSize: 0.88,
+                      maxChildSize: 0.95,
+                      minChildSize: 0.6,
+                      builder: (ctx, controller) => ClipRRect(
+                        borderRadius: const BorderRadius.vertical(
+                            top: Radius.circular(24)),
+                        child: Material(
+                          color: Colors.white,
+                          child: const MyOrdersDashboard(),
+                        ),
                       ),
                     ),
-                  ),
-                ).whenComplete(() => _refresh());
-              },
+                  ).whenComplete(() => _refresh());
+                },
+              ),
             ),
-            const SizedBox(width: 40),
-            IconButton(
-              tooltip: 'المفضلة',
-              icon: Icon(Icons.favorite,
-                  color: _selectedIndex == 3 ? Colors.blue : Colors.grey),
-              onPressed: () {
-                Navigator.push(context,
-                        MaterialPageRoute(builder: (_) => FavoritePartsPage()))
-                    .then((_) => _refresh());
-                setState(() => _selectedIndex = 3);
-              },
+            const SizedBox(width: 48),
+            Expanded(
+              child: IconButton(
+                tooltip: 'المفضلة',
+                icon: Icon(Icons.favorite,
+                    color: _selectedIndex == 3 ? Colors.blue : Colors.grey),
+                onPressed: () async {
+                  if (!await AuthGuard.requireLogin(context,
+                      action: 'عرض القطع المفضلة')) return;
+                  Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) => FavoritePartsPage()))
+                      .then((_) => _refresh());
+                  setState(() => _selectedIndex = 3);
+                },
+              ),
             ),
-            IconButton(
-              tooltip: 'السجل',
-              icon: Icon(Icons.history,
-                  color: _selectedIndex == 2 ? Colors.blue : Colors.grey),
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                      builder: (_) => const UserDeliveredOrdersPage()),
-                ).then((_) => _refresh());
-                setState(() => _selectedIndex = 2);
-              },
+            Expanded(
+              child: IconButton(
+                tooltip: 'السجل',
+                icon: Icon(Icons.history,
+                    color: _selectedIndex == 2 ? Colors.blue : Colors.grey),
+                onPressed: () async {
+                  if (!await AuthGuard.requireLogin(context,
+                      action: 'عرض سجل الطلبات')) return;
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                        builder: (_) => const UserDeliveredOrdersPage()),
+                  ).then((_) => _refresh());
+                  setState(() => _selectedIndex = 2);
+                },
+              ),
             ),
           ],
         ),
@@ -978,9 +1044,6 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
     );
   }
 }
-
-
-
 
 class _SearchBarHeader extends SliverPersistentHeaderDelegate {
   final double _minExtent;

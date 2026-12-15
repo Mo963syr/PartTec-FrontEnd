@@ -49,7 +49,6 @@ class OrderProvider with ChangeNotifier {
   String? deliveryError;
   String? _deleteOrderError;
 
-
   String? get deleteOrderError => _deleteOrderError;
 
   List<Map<String, dynamic>> _specificOrders = [];
@@ -99,8 +98,8 @@ class OrderProvider with ChangeNotifier {
         return;
       }
 
-      final url =
-      Uri.parse("${AppSettings.serverurl}/order/viewuserspicificorder/$uid");
+      final url = Uri.parse(
+          "${AppSettings.serverurl}/order/viewuserspicificorder/$uid");
       final res = await http.get(url);
 
       if (res.statusCode == 200) {
@@ -133,8 +132,8 @@ class OrderProvider with ChangeNotifier {
                   "model": map['model'] ?? "غير معروف",
                   "year": map['year']?.toString() ?? "-",
                   "notes": map['notes'] ?? "لا يوجد",
-                  "serialNumber":map['serialNumber']?? "-",
-                  "createdAt":map['createdAt']?? "-",
+                  "serialNumber": map['serialNumber'] ?? "-",
+                  "createdAt": map['createdAt'] ?? "-",
                   "count": map['count']?.toString() ?? "0",
                 }
               ],
@@ -196,11 +195,11 @@ class OrderProvider with ChangeNotifier {
       final backendError = data['error']?.toString();
 
       _deleteSpecificOrderError =
-      (backendMessage != null && backendMessage.isNotEmpty)
-          ? backendMessage
-          : (backendError != null && backendError.isNotEmpty
-          ? _mapDeleteOrderError(backendError)
-          : 'تعذر حذف الطلب');
+          (backendMessage != null && backendMessage.isNotEmpty)
+              ? backendMessage
+              : (backendError != null && backendError.isNotEmpty
+                  ? _mapDeleteOrderError(backendError)
+                  : 'تعذر حذف الطلب');
 
       return false;
     } catch (e) {
@@ -211,6 +210,7 @@ class OrderProvider with ChangeNotifier {
       notifyListeners();
     }
   }
+
   Future<String?> _getUserId() async => await SessionStore.userId();
   Future<String?> _getRole() async => await SessionStore.role();
   String _mapDeleteOrderError(dynamic errorCode) {
@@ -225,6 +225,7 @@ class OrderProvider with ChangeNotifier {
         return 'تعذر حذف الطلب .';
     }
   }
+
   Map<String, dynamic> _decodeToMapBytes(List<int> bodyBytes) {
     final raw = jsonDecode(utf8.decode(bodyBytes));
     return (raw is Map)
@@ -246,12 +247,14 @@ class OrderProvider with ChangeNotifier {
     if (lower.endsWith('.gif')) return MediaType('image', 'gif');
     return MediaType('image', 'jpeg');
   }
+
   void toggleOrderExpansion(int index, bool value) {
     if (index >= 0 && index < _userOrders.length) {
       _userOrders[index]['expanded'] = value;
       notifyListeners();
     }
   }
+
   Future<bool> deleteOrder(String orderId) async {
     _deletingOrderId = orderId;
     _deleteOrderError = null;
@@ -266,7 +269,8 @@ class OrderProvider with ChangeNotifier {
 
       debugPrint('Deleting orderId: $orderId');
 
-      final url = Uri.parse('${AppSettings.serverurl}/order/deleteorder/$orderId');
+      final url =
+          Uri.parse('${AppSettings.serverurl}/order/deleteorder/$orderId');
       debugPrint('DELETE url: $url');
 
       final res = await http.delete(
@@ -306,6 +310,7 @@ class OrderProvider with ChangeNotifier {
       notifyListeners();
     }
   }
+
   Future<void> fetchUserOrders() async {
     _loadingUserOrders = true;
     _userOrdersError = null;
@@ -320,7 +325,8 @@ class OrderProvider with ChangeNotifier {
         return;
       }
 
-      final url = Uri.parse("${AppSettings.serverurl}/order/viewuserorder/$uid");
+      final url =
+          Uri.parse("${AppSettings.serverurl}/order/viewuserorder/$uid");
       final res = await http.get(url);
 
       if (res.statusCode == 200) {
@@ -334,7 +340,8 @@ class OrderProvider with ChangeNotifier {
             final fee = map['fee'] ?? (map['delivery']?['fee'] ?? 0);
 
             final src = (map['cartIds'] ?? map['items']) as List?;
-            final items = (src ?? []).whereType<Map>().map<Map<String, dynamic>>((it) {
+            final items =
+                (src ?? []).whereType<Map>().map<Map<String, dynamic>>((it) {
               final itm = Map<String, dynamic>.from(it);
               final part = (itm['partId'] ?? itm);
 
@@ -362,35 +369,42 @@ class OrderProvider with ChangeNotifier {
                 "name": name ?? "اسم غير معروف",
                 "image": image,
                 "price": price,
+                "quantity": itm['quantity'] ?? 1,
                 "manufacturer": manufacturer ?? "-",
                 "model": model ?? "-",
                 "year": year?.toString() ?? "-",
                 "notes": notes ?? "لا يوجد",
                 "status": itm['status'] ?? map['status'],
-                "canCancel": (map['status'] == 'قيد التجهيز' || map['status'] == 'مؤكد'),
+                "canCancel":
+                    (map['status'] == 'قيد التجهيز' || map['status'] == 'مؤكد'),
                 "cartId": itm['_id'] ?? "",
               };
             }).toList();
 
             final partsTotal = items.fold<double>(
               0,
-                  (sum, it) => sum + (double.tryParse(it['price']?.toString() ?? "0") ?? 0),
+              (sum, it) =>
+                  sum +
+                  (double.tryParse(it['price']?.toString() ?? "0") ?? 0) *
+                      (double.tryParse(it['quantity']?.toString() ?? "1") ?? 1),
             );
 
+            final totalAmount =
+                double.tryParse(map['totalAmount']?.toString() ?? '');
+            final resolvedPartsTotal = totalAmount ?? partsTotal;
             final grandTotal =
-                partsTotal + (double.tryParse(fee.toString()) ?? 0);
+                double.tryParse(map['grandTotal']?.toString() ?? '') ??
+                    resolvedPartsTotal + (double.tryParse(fee.toString()) ?? 0);
 
             return {
-              "orderId": (
-                  map['_id'] ??
-                      map['orderId'] ??
-                      map['id']
-              )?.toString() ?? "",
+              "orderId":
+                  (map['_id'] ?? map['orderId'] ?? map['id'])?.toString() ?? "",
               "status": map['status'] ?? "غير معروف",
               "expanded": false,
               "items": items,
               "fee": fee,
-              "partsTotal": partsTotal,
+              "totalAmount": resolvedPartsTotal,
+              "partsTotal": resolvedPartsTotal,
               "grandTotal": grandTotal,
             };
           }).toList();
@@ -407,6 +421,7 @@ class OrderProvider with ChangeNotifier {
     _loadingUserOrders = false;
     notifyListeners();
   }
+
   Future<void> fetchDeliveryPricing({
     required String partId,
     required double toLat,
@@ -440,10 +455,10 @@ class OrderProvider with ChangeNotifier {
   }
 
   Future<String?> sendOrder(
-      List<double> coordinates, {
-        double? fee,
-        String? locationName,
-      }) async {
+    List<double> coordinates, {
+    double? fee,
+    String? locationName,
+  }) async {
     isLoading = true;
     error = null;
     orderResponse = null;
@@ -480,9 +495,9 @@ class OrderProvider with ChangeNotifier {
         orderResponse = data;
 
         final orderId = (data['order']?['_id'] ??
-            data['orderId'] ??
-            data['_id'] ??
-            data['id'])
+                data['orderId'] ??
+                data['_id'] ??
+                data['id'])
             ?.toString();
 
         return orderId;
@@ -499,6 +514,7 @@ class OrderProvider with ChangeNotifier {
       notifyListeners();
     }
   }
+
   Future<bool> createSpecificOrder({
     required String brandCode,
     required String name,

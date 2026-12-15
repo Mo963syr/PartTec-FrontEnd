@@ -1,7 +1,9 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:http/http.dart' as http;
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../providers/seller_orders_provider.dart';
 import '../../theme/app_theme.dart';
@@ -32,7 +34,7 @@ class _SellerOrderDetailsPageState extends State<SellerOrderDetailsPage> {
 
   Future<void> _fetchAddress() async {
     final order =
-    widget.orders.isNotEmpty ? widget.orders.first : <String, dynamic>{};
+        widget.orders.isNotEmpty ? widget.orders.first : <String, dynamic>{};
 
     List? coords = order['coordinates'] as List?;
     if (coords == null || coords.length < 2) {
@@ -46,9 +48,8 @@ class _SellerOrderDetailsPageState extends State<SellerOrderDetailsPage> {
         try {
           final uri = Uri.parse(
               'https://nominatim.openstreetmap.org/reverse?lat=$lat&lon=$lon&format=jsonv2');
-          final res = await http.get(uri, headers: {
-            'User-Agent': 'parttec-app/1.0 (https://example.com)'
-          });
+          final res = await http.get(uri,
+              headers: {'User-Agent': 'parttec-app/1.0 (https://example.com)'});
           if (res.statusCode == 200) {
             final data = jsonDecode(res.body) as Map?;
             setState(() {
@@ -66,10 +67,53 @@ class _SellerOrderDetailsPageState extends State<SellerOrderDetailsPage> {
     });
   }
 
+  Future<void> _callCustomer(String phoneNumber) async {
+    final phoneUri = Uri(scheme: 'tel', path: phoneNumber.trim());
+    try {
+      if (!await launchUrl(phoneUri) && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('تعذر فتح تطبيق الاتصال')),
+        );
+      }
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تعذر فتح تطبيق الاتصال')),
+      );
+    }
+  }
+
   double _numToDouble(dynamic v) {
     if (v is num) return v.toDouble();
     if (v is String) return double.tryParse(v) ?? 0.0;
     return 0.0;
+  }
+
+  List<String> _itemImages(Map<String, dynamic> item) {
+    final rawImages = item['images'];
+    final rawImageUrl = item['imageUrl'];
+    final values = <dynamic>[];
+    if (rawImages is List) values.addAll(rawImages);
+    if (rawImages is String) values.add(rawImages);
+    if (rawImageUrl is List) values.addAll(rawImageUrl);
+    if (rawImageUrl is String) values.add(rawImageUrl);
+
+    return values
+        .map((value) => value.toString().trim())
+        .where((url) => url.isNotEmpty && url.toLowerCase() != 'null')
+        .toSet()
+        .toList();
+  }
+
+  void _showImagePreview(List<String> images, int initialIndex) {
+    showDialog<void>(
+      context: context,
+      barrierColor: Colors.black87,
+      builder: (context) => _PartImagePreview(
+        images: images,
+        initialIndex: initialIndex,
+      ),
+    );
   }
 
   String _timeAgo(String? iso) {
@@ -86,11 +130,18 @@ class _SellerOrderDetailsPageState extends State<SellerOrderDetailsPage> {
   @override
   Widget build(BuildContext context) {
     final order =
-    widget.orders.isNotEmpty ? widget.orders.first : <String, dynamic>{};
+        widget.orders.isNotEmpty ? widget.orders.first : <String, dynamic>{};
 
     final orderId = (order['_id'] ?? order['orderId'])?.toString() ?? '';
     final status = (order['status'] ?? '').toString();
     final createdAt = _timeAgo((order['createdAt'] ?? '').toString());
+    final customer = (order['customer'] as Map?) ?? {};
+    final customerPhone = (customer['phoneNumber'] ??
+            customer['phone'] ??
+            customer['mobile'] ??
+            order['phoneNumber'] ??
+            '')
+        .toString();
 
     final List<Map<String, dynamic>> items = ((order['items'] as List?) ?? [])
         .map<Map<String, dynamic>>((e) => (e as Map).cast<String, dynamic>())
@@ -99,12 +150,12 @@ class _SellerOrderDetailsPageState extends State<SellerOrderDetailsPage> {
     final totalAmount = (order['totalAmount'] != null)
         ? _numToDouble(order['totalAmount'])
         : items.fold<double>(0.0, (s, it) {
-      final qty = _numToDouble(it['quantity']).toInt();
-      final price = _numToDouble(it['price']);
-      final tot =
-      it['total'] != null ? _numToDouble(it['total']) : (price * qty);
-      return s + tot;
-    });
+            final qty = _numToDouble(it['quantity']).toInt();
+            final price = _numToDouble(it['price']);
+            final tot =
+                it['total'] != null ? _numToDouble(it['total']) : (price * qty);
+            return s + tot;
+          });
 
     final shouldShowActions = status == 'قيد التجهيز' || status == 'مؤكد';
 
@@ -135,11 +186,39 @@ class _SellerOrderDetailsPageState extends State<SellerOrderDetailsPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'الزبون: ${widget.customerName}',
-                      style: const TextStyle(
-                          fontWeight: FontWeight.bold, fontSize: 16),
+                    Row(
+                      children: [
+                        const Icon(Icons.person, size: 17),
+                        const SizedBox(width: 6),
+                        Text(
+                          'الزبون: ${widget.customerName}',
+                          style: const TextStyle(
+                              fontWeight: FontWeight.bold, fontSize: 16),
+                        ),
+                      ],
                     ),
+                    if (customerPhone.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          const Icon(Icons.call, size: 17, color: Colors.green),
+                          const SizedBox(width: 6),
+                          const Text('رقم الزبون: '),
+                          InkWell(
+                            onTap: () => _callCustomer(customerPhone),
+                            child: Text(
+                              customerPhone,
+                              textDirection: TextDirection.ltr,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                                color: Colors.green,
+                                decoration: TextDecoration.underline,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                     const SizedBox(height: 6),
                     if (status.isNotEmpty) Text('الحالة الحالية: $status'),
                     if (createdAt.isNotEmpty) Text(createdAt),
@@ -159,8 +238,8 @@ class _SellerOrderDetailsPageState extends State<SellerOrderDetailsPage> {
                     else if (_address != null)
                       Text('الموقع: $_address')
                     else if (lat != null && lon != null)
-                        Text(
-                            'إحداثيات الموقع: ${lat.toStringAsFixed(5)}, ${lon.toStringAsFixed(5)}'),
+                      Text(
+                          'إحداثيات الموقع: ${lat.toStringAsFixed(5)}, ${lon.toStringAsFixed(5)}'),
                   ],
                 ),
               ),
@@ -175,35 +254,164 @@ class _SellerOrderDetailsPageState extends State<SellerOrderDetailsPage> {
                     const Text(
                       'تفاصيل الفاتورة',
                       style:
-                      TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                          TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                     ),
                     const SizedBox(height: 8),
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: DataTable(
-                        columns: const [
-                          DataColumn(label: Text('القطعة')),
-                          DataColumn(label: Text('الكمية')),
-                          DataColumn(label: Text('السعر')),
-                          DataColumn(label: Text('الإجمالي')),
-                        ],
-                        rows: items.map((it) {
-                          final name = (it['name'] ?? 'بدون اسم').toString();
-                          final qty = _numToDouble(it['quantity']).toInt();
-                          final price = _numToDouble(it['price']);
-                          final total = it['total'] != null
-                              ? _numToDouble(it['total'])
-                              : (price * qty);
-                          return DataRow(cells: [
-                            DataCell(
-                                Text(name, overflow: TextOverflow.ellipsis)),
-                            DataCell(Text(qty.toString())),
-                            DataCell(Text(price.toStringAsFixed(2))),
-                            DataCell(Text(total.toStringAsFixed(2))),
-                          ]);
-                        }).toList(),
-                      ),
-                    ),
+                    ...items.map((it) {
+                      final name = (it['name'] ?? 'بدون اسم').toString();
+                      final manufacturer =
+                          (it['manufacturer'] ?? 'غير محدد').toString();
+                      final model = (it['model'] ?? 'غير محدد').toString();
+                      final year = (it['year'] ?? 'غير محدد').toString();
+                      final serialNumber =
+                          (it['serialNumber'] ?? '').toString().trim();
+                      final qty = _numToDouble(it['quantity']).toInt();
+                      final price = _numToDouble(it['price']);
+                      final itemTotal = it['total'] != null
+                          ? _numToDouble(it['total'])
+                          : price * qty;
+                      final description =
+                          (it['description'] ?? '').toString().trim();
+                      final location = (it['location'] ?? '').toString().trim();
+                      final images = _itemImages(it);
+
+                      return Card(
+                        margin: const EdgeInsets.only(bottom: 12),
+                        clipBehavior: Clip.antiAlias,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          side: BorderSide(color: Colors.grey.shade200),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(name,
+                                  style: const TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.bold)),
+                              const SizedBox(height: 10),
+                              if (images.isNotEmpty)
+                                SizedBox(
+                                  height: 110,
+                                  child: ListView.separated(
+                                    scrollDirection: Axis.horizontal,
+                                    itemCount: images.length,
+                                    separatorBuilder: (_, __) =>
+                                        const SizedBox(width: 8),
+                                    itemBuilder: (context, index) => InkWell(
+                                      onTap: () =>
+                                          _showImagePreview(images, index),
+                                      borderRadius: BorderRadius.circular(10),
+                                      child: ClipRRect(
+                                        borderRadius: BorderRadius.circular(10),
+                                        child: Image.network(
+                                          images[index],
+                                          width: 130,
+                                          height: 110,
+                                          fit: BoxFit.cover,
+                                          errorBuilder: (_, __, ___) =>
+                                              Container(
+                                            width: 130,
+                                            height: 110,
+                                            color: Colors.grey.shade100,
+                                            child: const Icon(
+                                                Icons.broken_image_outlined),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                )
+                              else
+                                Container(
+                                  height: 76,
+                                  width: double.infinity,
+                                  decoration: BoxDecoration(
+                                    color: Colors.grey.shade100,
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: const Icon(
+                                      Icons.image_not_supported_outlined,
+                                      color: Colors.grey),
+                                ),
+                              const SizedBox(height: 12),
+                              Text(
+                                'تفاصيل القطعة',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  color: AppColors.primary,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(' $manufacturer $model $year '),
+                              const SizedBox(height: 3),
+                              // Text('الموديل: '),
+                              // const SizedBox(height: 3),
+                              // Text('السنة: '),
+                              if (serialNumber.isNotEmpty) ...[
+                                const SizedBox(height: 3),
+                                Row(
+                                  children: [
+                                    const Text('الرقم التسلسلي: '),
+                                    Flexible(
+                                      child: SelectableText(
+                                        serialNumber,
+                                        textDirection: TextDirection.ltr,
+                                      ),
+                                    ),
+                                    IconButton(
+                                      tooltip: 'نسخ الرقم التسلسلي',
+                                      visualDensity: VisualDensity.compact,
+                                      padding: EdgeInsets.zero,
+                                      constraints: const BoxConstraints(),
+                                      onPressed: () async {
+                                        await Clipboard.setData(
+                                            ClipboardData(text: serialNumber));
+                                        if (!context.mounted) return;
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          const SnackBar(
+                                              content: Text('تم نسخ الرقم التسلسلي')),
+                                        );
+                                      },
+                                      icon: const Icon(Icons.copy, size: 18),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                              const SizedBox(height: 10),
+                              Wrap(
+                                spacing: 16,
+                                runSpacing: 6,
+                                children: [
+                                  Text('الكمية: $qty'),
+                                  Text(
+                                      'سعر القطعة: ${price.toStringAsFixed(2)}'),
+                                  Text(
+                                      'الإجمالي: ${itemTotal.toStringAsFixed(2)}'),
+                                ],
+                              ),
+                              if (description.isNotEmpty) ...[
+                                const SizedBox(height: 8),
+                                Text('الوصف: $description'),
+                              ],
+                              if (location.isNotEmpty) ...[
+                                const SizedBox(height: 4),
+                                Text('الموقع: $location'),
+                              ],
+                              if (images.isNotEmpty) ...[
+                                const SizedBox(height: 6),
+                                Text('اضغط على الصورة للتكبير والمعاينة',
+                                    style: TextStyle(
+                                        fontSize: 12,
+                                        color: Colors.grey.shade600)),
+                              ],
+                            ],
+                          ),
+                        ),
+                      );
+                    }),
                     const SizedBox(height: 8),
                     Row(
                       children: [
@@ -288,6 +496,99 @@ class _SellerOrderDetailsPageState extends State<SellerOrderDetailsPage> {
               ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _PartImagePreview extends StatefulWidget {
+  final List<String> images;
+  final int initialIndex;
+
+  const _PartImagePreview({
+    required this.images,
+    required this.initialIndex,
+  });
+
+  @override
+  State<_PartImagePreview> createState() => _PartImagePreviewState();
+}
+
+class _PartImagePreviewState extends State<_PartImagePreview> {
+  late final PageController _pageController;
+  late int _currentIndex;
+
+  @override
+  void initState() {
+    super.initState();
+    _currentIndex = widget.initialIndex;
+    _pageController = PageController(initialPage: widget.initialIndex);
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog.fullscreen(
+      backgroundColor: Colors.black,
+      child: Stack(
+        children: [
+          PageView.builder(
+            controller: _pageController,
+            itemCount: widget.images.length,
+            onPageChanged: (index) => setState(() => _currentIndex = index),
+            itemBuilder: (context, index) => InteractiveViewer(
+              minScale: 0.7,
+              maxScale: 5,
+              child: Center(
+                child: Image.network(
+                  widget.images[index],
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) => const Icon(
+                    Icons.broken_image_outlined,
+                    color: Colors.white70,
+                    size: 64,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            top: 12,
+            right: 12,
+            child: IconButton.filledTonal(
+              onPressed: () => Navigator.of(context).pop(),
+              icon: const Icon(Icons.close),
+              color: Colors.white,
+            ),
+          ),
+          if (widget.images.length > 1)
+            Positioned(
+              bottom: 24,
+              left: 0,
+              right: 0,
+              child: Center(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: Colors.black54,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Padding(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                    child: Text(
+                      '${_currentIndex + 1} / ${widget.images.length}',
+                      style: const TextStyle(color: Colors.white),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

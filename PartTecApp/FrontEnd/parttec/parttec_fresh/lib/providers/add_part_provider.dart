@@ -47,7 +47,7 @@ class AddPartProvider extends ChangeNotifier {
     required String category,
     required String status,
     required String price,
-    String warehouse = 'مجمع القدم',
+    String warehouse = 'مستودع القدم',
     File? image,
     List<http.MultipartFile>? images,
     List<File>? imageFiles,
@@ -81,7 +81,7 @@ class AddPartProvider extends ChangeNotifier {
     request.fields['status'] = status.trim();
     request.fields['price'] = price.trim();
     request.fields['warehouse'] =
-        warehouse.trim().isEmpty ? 'مجمع القدم' : warehouse.trim();
+        warehouse.trim().isEmpty ? 'مستودع القدم' : warehouse.trim();
     request.fields['count'] = count.toString();
     request.fields['user'] = uid;
 

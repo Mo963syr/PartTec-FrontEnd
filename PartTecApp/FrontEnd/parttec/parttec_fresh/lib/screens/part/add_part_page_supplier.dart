@@ -35,16 +35,12 @@ class KiaPartAddPage extends StatefulWidget {
 
 class _KiaPartAddPageState extends State<KiaPartAddPage> {
   static const String _manualOption = 'أخرى (يدوي)';
-  static const String _defaultWarehouse = 'مجمع القدم';
+  static const String _defaultWarehouse = 'مستودع القدم';
 
   final _formKey = GlobalKey<FormState>();
 
   final List<String> years = [
-    '2020',
-    '2021',
-    '2022',
-    '2023',
-    '2024',
+    ...List.generate(2027 - 2000 + 1, (index) => '${2000 + index}'),
     _manualOption,
   ];
   final List<String> partsList = [
@@ -69,7 +65,6 @@ class _KiaPartAddPageState extends State<KiaPartAddPage> {
   final List<String> statuses = ['جديد', 'مستعمل', _manualOption];
   final List<String> warehouses = [
     _defaultWarehouse,
-    'مستودع القدم',
     _manualOption,
   ];
 
@@ -151,12 +146,10 @@ class _KiaPartAddPageState extends State<KiaPartAddPage> {
     super.dispose();
   }
 
-  String get _finalBrand => isCustomBrand
-      ? customBrandController.text.trim()
-      : (selectedBrand ?? '');
-  String get _finalModel => isCustomModel
-      ? customModelController.text.trim()
-      : (selectedModel ?? '');
+  String get _finalBrand =>
+      isCustomBrand ? customBrandController.text.trim() : (selectedBrand ?? '');
+  String get _finalModel =>
+      isCustomModel ? customModelController.text.trim() : (selectedModel ?? '');
   String get _finalYear =>
       isCustomYear ? customYearController.text.trim() : (selectedYear ?? '');
   String get _finalPart =>
@@ -235,7 +228,8 @@ class _KiaPartAddPageState extends State<KiaPartAddPage> {
       if (fieldKey == 'model') ...models.where((e) => e != _manualOption),
       if (fieldKey == 'year') ...years.where((e) => e != _manualOption),
       if (fieldKey == 'part') ...partsList.where((e) => e != _manualOption),
-      if (fieldKey == 'category') ...categories.where((e) => e != _manualOption),
+      if (fieldKey == 'category')
+        ...categories.where((e) => e != _manualOption),
       if (fieldKey == 'status') ...statuses.where((e) => e != _manualOption),
       if (fieldKey == 'warehouse')
         ...warehouses.where((e) => e != _manualOption),
@@ -367,9 +361,8 @@ class _KiaPartAddPageState extends State<KiaPartAddPage> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: isSuccess
-            ? Colors.green.shade700
-            : Colors.red.shade700,
+        backgroundColor:
+            isSuccess ? Colors.green.shade700 : Colors.red.shade700,
         content: Row(
           children: [
             Icon(
@@ -429,10 +422,8 @@ class _KiaPartAddPageState extends State<KiaPartAddPage> {
     final provider = context.read<AddPartProvider>();
     final multipartImages = _buildMultipartImages();
     final imageBytesList = _pickedImages.map((e) => e.bytes).toList();
-    final imageFilesList = _pickedImages
-        .map((e) => e.file)
-        .whereType<File>()
-        .toList();
+    final imageFilesList =
+        _pickedImages.map((e) => e.file).whereType<File>().toList();
 
     final ok = await provider.addPart(
       name: _finalPart,
@@ -511,9 +502,11 @@ class _KiaPartAddPageState extends State<KiaPartAddPage> {
     bool isNumericOnly = false,
     bool isLoading = false,
   }) {
-    final dropdownOptions = quickItems.where((e) => e != _manualOption).toList();
-    final safeQuickValue =
-        dropdownOptions.contains(selectedQuickValue) ? selectedQuickValue : null;
+    final dropdownOptions =
+        quickItems.where((e) => e != _manualOption).toList();
+    final safeQuickValue = dropdownOptions.contains(selectedQuickValue)
+        ? selectedQuickValue
+        : null;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1015,7 +1008,8 @@ class _KiaPartAddPageState extends State<KiaPartAddPage> {
                       },
                     ),
                   ),
-                  onTap: () => setState(() => _activeSuggestionField = 'serial'),
+                  onTap: () =>
+                      setState(() => _activeSuggestionField = 'serial'),
                   onChanged: (_) =>
                       setState(() => _activeSuggestionField = 'serial'),
                 ),

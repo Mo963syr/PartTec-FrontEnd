@@ -11,6 +11,7 @@ import '../../providers/cart_provider.dart';
 import '../../models/part.dart';
 import 'part_reviews_section.dart';
 import '../../utils/session_store.dart';
+import '../../utils/auth_guard.dart';
 import '../../providers/currency_provider.dart';
 
 class PartDetailsPage extends StatefulWidget {
@@ -680,6 +681,8 @@ class _BottomAddToCartState extends State<_BottomAddToCart> {
         Expanded(
           child: ElevatedButton.icon(
             onPressed: () async {
+              if (!await AuthGuard.requireLogin(context,
+                  action: 'إضافة القطعة إلى السلة')) return;
               final success = await context
                   .read<CartProvider>()
                   .addToCartToServer(widget.part, _quantity);

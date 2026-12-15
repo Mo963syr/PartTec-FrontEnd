@@ -8,16 +8,28 @@ class SellerOrdersProvider with ChangeNotifier {
   String? _sellerId;
 
   List<Map<String, dynamic>> _orders = [];
+  Future<void>? _fetching;
   double totalAmount = 0.0;
   bool isLoading = false;
+  bool isRefreshing = false;
   String? error;
 
   List<Map<String, dynamic>> get orders => _orders;
 
-  Future<void> fetchOrders() async {
+  Future<void> fetchOrders() {
+    final activeFetch = _fetching;
+    if (activeFetch != null) return activeFetch;
 
+    late final Future<void> request;
+    request = _loadOrders().whenComplete(() {
+      if (identical(_fetching, request)) _fetching = null;
+    });
+    _fetching = request;
+    return request;
+  }
+
+  Future<void> _loadOrders() async {
     final currentSellerId = await SessionStore.userId();
-    print('Seller ID: $currentSellerId');
 
     if (currentSellerId == null || currentSellerId.isEmpty) {
       error = 'لم يتم العثور على معرف البائع';
@@ -29,7 +41,10 @@ class SellerOrdersProvider with ChangeNotifier {
 
     _sellerId = currentSellerId;
 
-    isLoading = true;
+    // Keep existing orders visible while refreshing; show a spinner only
+    // during the very first load.
+    isLoading = _orders.isEmpty;
+    isRefreshing = _orders.isNotEmpty;
     error = null;
     notifyListeners();
 
@@ -51,18 +66,21 @@ class SellerOrdersProvider with ChangeNotifier {
             .toList();
         totalAmount = (data['totalAmount'] as num?)?.toDouble() ?? 0.0;
       } else {
-        error = (data is Map ? data['message']?.toString() : null) ??
-            'فشل تحميل الطلبات';
-        _orders.clear();
-        totalAmount = 0.0;
+        if (_orders.isEmpty) {
+          error = (data is Map ? data['message']?.toString() : null) ??
+              'فشل تحميل الطلبات';
+          totalAmount = 0.0;
+        }
       }
     } catch (e) {
-      error = 'حدث خطأ في تحميل الطلبات: $e';
-      _orders.clear();
-      totalAmount = 0.0;
+      if (_orders.isEmpty) {
+        error = 'حدث خطأ في تحميل الطلبات: $e';
+        totalAmount = 0.0;
+      }
     }
 
     isLoading = false;
+    isRefreshing = false;
     notifyListeners();
   }
 
@@ -82,7 +100,6 @@ class SellerOrdersProvider with ChangeNotifier {
       if (response.statusCode == 200 &&
           data is Map &&
           data['success'] == true) {
-
         await fetchOrders();
         return true;
       } else {

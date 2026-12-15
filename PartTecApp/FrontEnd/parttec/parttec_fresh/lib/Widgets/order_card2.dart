@@ -123,22 +123,22 @@ class OrderCard extends StatelessWidget {
           // ),
           trailing: _canDelete
               ? (isDeleting
-              ? const SizedBox(
-            width: 24,
-            height: 24,
-            child: Padding(
-              padding: EdgeInsets.all(2),
-              child: CircularProgressIndicator(strokeWidth: 2.2),
-            ),
-          )
-              : IconButton(
-            tooltip: 'حذف الطلب',
-            onPressed: onDelete,
-            icon: const Icon(
-              Icons.delete_outline_rounded,
-              color: AppColors.error,
-            ),
-          ))
+                  ? const SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: Padding(
+                        padding: EdgeInsets.all(2),
+                        child: CircularProgressIndicator(strokeWidth: 2.2),
+                      ),
+                    )
+                  : IconButton(
+                      tooltip: 'حذف الطلب',
+                      onPressed: onDelete,
+                      icon: const Icon(
+                        Icons.delete_outline_rounded,
+                        color: AppColors.error,
+                      ),
+                    ))
               : null,
           children: [
             Padding(
@@ -185,34 +185,34 @@ class _OrderItemCard extends StatelessWidget {
         children: [
           hasImage
               ? ClipRRect(
-            borderRadius: BorderRadius.circular(10),
-            child: Image.network(
-              image!,
-              width: 78,
-              height: 78,
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => Container(
-                width: 78,
-                height: 78,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade200,
                   borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Icon(Icons.image_not_supported_outlined),
-              ),
-            ),
-          )
+                  child: Image.network(
+                    image!,
+                    width: 78,
+                    height: 78,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => Container(
+                      width: 78,
+                      height: 78,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade200,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Icon(Icons.image_not_supported_outlined),
+                    ),
+                  ),
+                )
               : Container(
-            width: 78,
-            height: 78,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: Colors.grey.shade200,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: const Icon(Icons.image_not_supported_outlined),
-          ),
+                  width: 78,
+                  height: 78,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade200,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(Icons.image_not_supported_outlined),
+                ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -226,8 +226,14 @@ class _OrderItemCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 8),
-                _InfoRow(label: 'السعر', value: '${item['price'] ?? 'غير محدد'}'),
-                _InfoRow(label: 'الصانع', value: '${item['manufacturer'] ?? '-'}'),
+                _InfoRow(
+                    label: 'السعر', value: '${item['price'] ?? 'غير محدد'}'),
+                _InfoRow(
+                  label: 'الكمية',
+                  value: '${item['quantity'] ?? 1}',
+                ),
+                _InfoRow(
+                    label: 'الصانع', value: '${item['manufacturer'] ?? '-'}'),
                 _InfoRow(label: 'الموديل', value: '${item['model'] ?? '-'}'),
                 _InfoRow(label: 'السنة', value: '${item['year'] ?? '-'}'),
                 _InfoRow(label: 'الملاحظات', value: '${item['notes'] ?? '-'}'),
@@ -295,7 +301,7 @@ class _OrderSummarySection extends StatelessWidget {
       child: Column(
         children: [
           _SummaryRow(
-            title: 'إجمالي سعر القطع',
+            title: 'المجموع من الخادم',
             value: '\$${partsTotal.toStringAsFixed(2)}',
           ),
           const SizedBox(height: 8),

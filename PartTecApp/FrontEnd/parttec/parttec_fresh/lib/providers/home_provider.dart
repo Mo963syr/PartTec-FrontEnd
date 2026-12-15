@@ -108,7 +108,6 @@ class HomeProvider with ChangeNotifier {
     '2018',
   ];
 
-
   Future<String?> submitCarDirect({
     required String manufacturer,
     required String model,
@@ -143,6 +142,7 @@ class HomeProvider with ChangeNotifier {
       return '❌ خطأ في الاتصال بالخادم';
     }
   }
+
   Future<void> fetchBrands() async {
     try {
       isLoadingBrands = true;
@@ -151,10 +151,10 @@ class HomeProvider with ChangeNotifier {
       brands = makes
           .map(
             (make) => {
-          'code': make,
-          'name': make,
-        },
-      )
+              'code': make,
+              'name': make,
+            },
+          )
           .toList();
     } catch (e) {
       brands = [];
@@ -188,7 +188,7 @@ class HomeProvider with ChangeNotifier {
       notifyListeners();
 
       final uri =
-      Uri.parse('${AppSettings.serverurl}/part/getRecommendations/$uid');
+          Uri.parse('${AppSettings.serverurl}/part/getRecommendations/$uid');
       final res = await http.get(uri);
 
       debugPrint('recommendations ${res.body}');
@@ -216,7 +216,8 @@ class HomeProvider with ChangeNotifier {
   Future<void> fetchUserCars() async {
     final uid = await SessionStore.userId();
     if (uid == null || uid.isEmpty) {
-      debugPrint('⚠️ لم يتم العثور على userId. يرجى تسجيل الدخول.');
+      // Car data is user-specific; guests simply have no saved cars.
+      userCars = [];
       return;
     }
 
@@ -245,8 +246,8 @@ class HomeProvider with ChangeNotifier {
 
   Future<void> fetchAvailableParts() async {
     final uid = await SessionStore.userId();
-    if (uid == null || uid.isEmpty) {
-      debugPrint('⚠️ لا يوجد userId، لا يمكن تحميل القطع الخاصة.');
+    if (isPrivate && (uid == null || uid.isEmpty)) {
+      debugPrint('⚠️ يلزم تسجيل الدخول لعرض القطع الخاصة.');
       availableParts = [];
       notifyListeners();
       return;
@@ -261,19 +262,26 @@ class HomeProvider with ChangeNotifier {
           : '${AppSettings.serverurl}/part/viewAllParts';
 
       final response = await http.get(Uri.parse(url));
-      debugPrint(response.body);
 
       if (response.statusCode == 200) {
-        final Map<String, dynamic> decoded = json.decode(response.body);
-        final dynamic list = decoded['compatibleParts'] ?? decoded['parts'] ?? [];
+        final decoded = json.decode(utf8.decode(response.bodyBytes));
+        final dynamic list = decoded is List
+            ? decoded
+            : decoded is Map
+                ? (decoded['compatibleParts'] ?? decoded['parts'] ?? [])
+                : [];
         final List<dynamic> jsonList = list is List ? list : [];
         availableParts = jsonList.map((e) => Part.fromJson(e)).toList();
       } else {
-        debugPrint('❌ فشل تحميل القطع: ${response.body}');
+        debugPrint(
+          '❌ فشل تحميل القطع (${response.statusCode}): ${response.body}',
+        );
         availableParts = [];
       }
     } catch (e) {
-      debugPrint('❌ خطأ أثناء تحميل القطع: $e');
+      debugPrint(
+        '❌ تعذّر تحميل القطع العامة. تحقق من CORS وإمكانية الوصول إلى الخادم: $e',
+      );
       availableParts = [];
     } finally {
       isLoadingAvailable = false;

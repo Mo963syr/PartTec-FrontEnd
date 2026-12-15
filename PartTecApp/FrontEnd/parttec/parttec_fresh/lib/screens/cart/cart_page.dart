@@ -12,6 +12,7 @@ import '../../models/cart_item.dart';
 import '../order/order_summary_page.dart';
 import '../../utils/session_store.dart';
 import '../location/simple_location_picker_page.dart';
+import '../../utils/auth_guard.dart';
 
 class CartPage extends StatefulWidget {
   const CartPage({super.key});
@@ -29,6 +30,10 @@ class _CartPageState extends State<CartPage> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
+      if (!await AuthGuard.requireLogin(context, action: 'عرض سلة المشتريات')) {
+        if (mounted) Navigator.of(context).pop();
+        return;
+      }
       final cart = context.read<CartProvider>();
 
       // عند كل دخول للصفحة اجلب السلة من السيرفر
@@ -56,18 +61,17 @@ class _CartPageState extends State<CartPage> {
     if (lat != null && lng != null) {
       return {
         'location': LatLng(lat, lng),
-        'name': (name != null && name.trim().isNotEmpty)
-            ? name
-            : 'الموقع المثبت',
+        'name':
+            (name != null && name.trim().isNotEmpty) ? name : 'الموقع المثبت',
       };
     }
     return null;
   }
 
   Future<LatLng?> _showLocationChoiceDialog(
-      LatLng savedLocation,
-      String savedLocationName,
-      ) async {
+    LatLng savedLocation,
+    String savedLocationName,
+  ) async {
     return await showModalBottomSheet<LatLng>(
       context: context,
       isScrollControlled: true,
@@ -109,8 +113,8 @@ class _CartPageState extends State<CartPage> {
                     title: const Text('اختيار موقع جديد'),
                     subtitle: const Text('تحديد موقع جديد عبر GPS'),
                     onTap: () async {
-                      final result =
-                      await Navigator.of(context).push<SimpleLocationResult>(
+                      final result = await Navigator.of(context)
+                          .push<SimpleLocationResult>(
                         MaterialPageRoute(
                           builder: (_) => const SimpleLocationPickerPage(),
                         ),
@@ -305,12 +309,12 @@ class _CartPageState extends State<CartPage> {
         ),
         boxShadow: enabled
             ? const [
-          BoxShadow(
-            color: Colors.black12,
-            blurRadius: 3,
-            offset: Offset(0, 1),
-          ),
-        ]
+                BoxShadow(
+                  color: Colors.black12,
+                  blurRadius: 3,
+                  offset: Offset(0, 1),
+                ),
+              ]
             : [],
       ),
       child: Material(
@@ -329,12 +333,11 @@ class _CartPageState extends State<CartPage> {
   }
 
   Widget _buildQuantityControl(
-      CartItem item,
-      CartProvider cartProvider,
-      ) {
+    CartItem item,
+    CartProvider cartProvider,
+  ) {
     final itemId = item.id;
-    final bool isUpdating =
-        itemId != null && _updatingItemIds.contains(itemId);
+    final bool isUpdating = itemId != null && _updatingItemIds.contains(itemId);
 
     final totalStock = _stockForItem(cartProvider, item);
     final cartQty = item.quantity;
@@ -369,17 +372,17 @@ class _CartPageState extends State<CartPage> {
             ),
             child: isUpdating
                 ? const SizedBox(
-              width: 18,
-              height: 18,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
                 : Text(
-              '$cartQty',
-              style: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
+                    '$cartQty',
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
           ),
           _buildModernQtyButton(
             icon: Icons.add,
@@ -387,17 +390,17 @@ class _CartPageState extends State<CartPage> {
             onTap: canIncrease
                 ? () => _changeQuantity(item: item, increase: true)
                 : () {
-              String msg;
-              if (totalStock <= 0) {
-                msg = 'هذه القطعة غير متوفرة حالياً';
-              } else {
-                msg = 'وصلت للحد الأقصى المتاح لهذه القطعة';
-              }
+                    String msg;
+                    if (totalStock <= 0) {
+                      msg = 'هذه القطعة غير متوفرة حالياً';
+                    } else {
+                      msg = 'وصلت للحد الأقصى المتاح لهذه القطعة';
+                    }
 
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text(msg)),
-              );
-            },
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(msg)),
+                    );
+                  },
           ),
         ],
       ),
@@ -405,9 +408,9 @@ class _CartPageState extends State<CartPage> {
   }
 
   Widget _buildQuantitySection(
-      CartItem item,
-      CartProvider cartProvider,
-      ) {
+    CartItem item,
+    CartProvider cartProvider,
+  ) {
     final totalStock = _stockForItem(cartProvider, item);
     final cartQty = item.quantity;
     final remainingToAdd = (totalStock - cartQty).clamp(0, 999999);
@@ -606,8 +609,7 @@ class _CartPageState extends State<CartPage> {
             const SizedBox(width: AppSpaces.md),
             Expanded(
               child: ElevatedButton.icon(
-                onPressed: () =>
-                    _proceedToOrder('الدفع بالبطاقة', finalTotal),
+                onPressed: () => _proceedToOrder('الدفع بالبطاقة', finalTotal),
                 icon: const Icon(Icons.credit_card),
                 label: const Text('الدفع بالبطاقة'),
                 style: ElevatedButton.styleFrom(
@@ -633,7 +635,7 @@ class _CartPageState extends State<CartPage> {
 
     final double total = cart.cartItems.fold<double>(
       0.0,
-          (sum, CartItem item) => sum + (item.part.price * item.quantity),
+      (sum, CartItem item) => sum + (item.part.price * item.quantity),
     );
 
     final double discountAmount = total * discountRate;
@@ -679,132 +681,132 @@ class _CartPageState extends State<CartPage> {
                     child: Center(child: Text('السلة فارغة 🛒')),
                   )
                 else ...[
-                    SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                      sliver: SliverList(
-                        delegate: SliverChildBuilderDelegate(
-                              (context, index) {
-                            final item = cart.cartItems[index];
-                            final cartProvider = context.read<CartProvider>();
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                    sliver: SliverList(
+                      delegate: SliverChildBuilderDelegate(
+                        (context, index) {
+                          final item = cart.cartItems[index];
+                          final cartProvider = context.read<CartProvider>();
 
-                            return _buildCartItemCard(
-                              context: context,
-                              item: item,
-                              cartProvider: cartProvider,
-                              currency: currency,
-                              index: index,
-                            );
-                          },
-                          childCount: cart.cartItems.length,
-                        ),
+                          return _buildCartItemCard(
+                            context: context,
+                            item: item,
+                            cartProvider: cartProvider,
+                            currency: currency,
+                            index: index,
+                          );
+                        },
+                        childCount: cart.cartItems.length,
                       ),
                     ),
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(18),
-                            boxShadow: const [
-                              BoxShadow(
-                                color: Colors.black12,
-                                blurRadius: 8,
-                                offset: Offset(0, 4),
+                  ),
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(18),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Colors.black12,
+                              blurRadius: 8,
+                              offset: Offset(0, 4),
+                            ),
+                          ],
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.all(AppSpaces.md),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Row(
+                                children: [
+                                  Text(
+                                    discountRate > 0
+                                        ? 'الإجمالي قبل الخصم:'
+                                        : 'الإجمالي:',
+                                    style: const TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  const Spacer(),
+                                  Flexible(
+                                    child: Text(
+                                      currency.formatPrice(total),
+                                      textAlign: TextAlign.end,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.w900,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ],
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.all(AppSpaces.md),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
+                              if (discountRate > 0) ...[
+                                const SizedBox(height: AppSpaces.xs),
                                 Row(
                                   children: [
-                                    Text(
-                                      discountRate > 0
-                                          ? 'الإجمالي قبل الخصم:'
-                                          : 'الإجمالي:',
-                                      style: const TextStyle(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w800,
+                                    const Text(
+                                      'الخصم:',
+                                      style: TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w600,
                                       ),
                                     ),
                                     const Spacer(),
                                     Flexible(
                                       child: Text(
-                                        currency.formatPrice(total),
+                                        currency.formatPrice(discountAmount),
                                         textAlign: TextAlign.end,
                                         overflow: TextOverflow.ellipsis,
                                         style: const TextStyle(
-                                          fontSize: 18,
-                                          fontWeight: FontWeight.w900,
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w700,
+                                          color: Colors.red,
                                         ),
                                       ),
                                     ),
                                   ],
                                 ),
-                                if (discountRate > 0) ...[
-                                  const SizedBox(height: AppSpaces.xs),
-                                  Row(
-                                    children: [
-                                      const Text(
-                                        'الخصم:',
-                                        style: TextStyle(
-                                          fontSize: 15,
-                                          fontWeight: FontWeight.w600,
+                                const SizedBox(height: AppSpaces.xs),
+                                Row(
+                                  children: [
+                                    const Text(
+                                      'المجموع بعد الخصم:',
+                                      style: TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    const Spacer(),
+                                    Flexible(
+                                      child: Text(
+                                        currency.formatPrice(finalTotal),
+                                        textAlign: TextAlign.end,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w800,
+                                          color: Colors.green,
                                         ),
                                       ),
-                                      const Spacer(),
-                                      Flexible(
-                                        child: Text(
-                                          currency.formatPrice(discountAmount),
-                                          textAlign: TextAlign.end,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            fontSize: 16,
-                                            fontWeight: FontWeight.w700,
-                                            color: Colors.red,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: AppSpaces.xs),
-                                  Row(
-                                    children: [
-                                      const Text(
-                                        'المجموع بعد الخصم:',
-                                        style: TextStyle(
-                                          fontSize: 15,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                      const Spacer(),
-                                      Flexible(
-                                        child: Text(
-                                          currency.formatPrice(finalTotal),
-                                          textAlign: TextAlign.end,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            fontSize: 16,
-                                            fontWeight: FontWeight.w800,
-                                            color: Colors.green,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                                const SizedBox(height: AppSpaces.md),
-                                _buildCheckoutButtons(finalTotal),
+                                    ),
+                                  ],
+                                ),
                               ],
-                            ),
+                              const SizedBox(height: AppSpaces.md),
+                              _buildCheckoutButtons(finalTotal),
+                            ],
                           ),
                         ),
                       ),
                     ),
-                  ],
+                  ),
+                ],
               ],
             ),
           ),
@@ -848,11 +850,11 @@ class _CartPageState extends State<CartPage> {
   }
 
   void _confirmOrderWithLocation(
-      BuildContext context,
-      LatLng location,
-      String method,
-      double finalTotal,
-      ) {
+    BuildContext context,
+    LatLng location,
+    String method,
+    double finalTotal,
+  ) {
     final cart = context.read<CartProvider>();
 
     Navigator.of(context).push(

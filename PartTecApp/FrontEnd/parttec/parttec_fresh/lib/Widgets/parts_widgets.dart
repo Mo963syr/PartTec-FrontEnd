@@ -8,6 +8,7 @@ import '../providers/favorites_provider.dart';
 import '../screens/part/part_details_page.dart';
 import '../providers/cart_provider.dart';
 import '../providers/currency_provider.dart';
+import '../utils/auth_guard.dart';
 
 class PartCard extends StatelessWidget {
   final Part part;
@@ -171,6 +172,8 @@ class PartCard extends StatelessWidget {
                         color: isFav ? AppColors.error : AppColors.textWeak,
                       ),
                       onPressed: () async {
+                        if (!await AuthGuard.requireLogin(context,
+                            action: 'إضافة القطع إلى المفضلة')) return;
                         await favProvider.toggleFavorite(part);
                         final nowFav = favProvider.isFavorite(part.id);
 
@@ -203,6 +206,8 @@ class PartCard extends StatelessWidget {
                         color: AppColors.primary,
                       ),
                       onPressed: () async {
+                        if (!await AuthGuard.requireLogin(context,
+                            action: 'إضافة القطعة إلى السلة')) return;
                         final success = await Provider.of<CartProvider>(
                           context,
                           listen: false,

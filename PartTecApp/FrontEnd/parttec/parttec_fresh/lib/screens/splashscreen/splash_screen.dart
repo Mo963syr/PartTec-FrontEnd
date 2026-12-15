@@ -64,7 +64,9 @@ class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin {
 
     Widget next;
 
-    if (userId == null || role == null) {
+    if (userId == null || userId.isEmpty) {
+      next = const HomePage();
+    } else if (role == null || role.isEmpty) {
       next = const AuthPage();
     } else {
       switch (role) {
