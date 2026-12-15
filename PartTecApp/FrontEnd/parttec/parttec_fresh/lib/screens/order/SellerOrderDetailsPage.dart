@@ -370,9 +370,11 @@ class _SellerOrderDetailsPageState extends State<SellerOrderDetailsPage> {
                                         await Clipboard.setData(
                                             ClipboardData(text: serialNumber));
                                         if (!context.mounted) return;
-                                        ScaffoldMessenger.of(context).showSnackBar(
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(
                                           const SnackBar(
-                                              content: Text('تم نسخ الرقم التسلسلي')),
+                                              content: Text(
+                                                  'تم نسخ الرقم التسلسلي')),
                                         );
                                       },
                                       icon: const Icon(Icons.copy, size: 18),
