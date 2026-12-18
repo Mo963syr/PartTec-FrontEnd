@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:parttec/utils/app_settings.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:parttec/providers/parts_provider.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/ui_kit.dart';
@@ -57,6 +58,55 @@ class _PartDetailsPageState extends State<PartDetailsPage> {
   void dispose() {
     _pageController.dispose();
     super.dispose();
+  }
+
+  static const String _whatsAppNumber = '963968738781';
+
+  String _inquiryValue(String? value) {
+    final cleaned = value?.trim() ?? '';
+    return cleaned.isEmpty ? 'غير محدد' : cleaned;
+  }
+
+  Future<void> _openPartWhatsApp() async {
+    final part = widget.part;
+    final price = context.read<CurrencyProvider>().formatPrice(part.price);
+
+    final message = [
+      'مرحباً، أود الاستفسار عن هذه القطعة من تطبيق PartTec:',
+      '',
+      'اسم القطعة: ${_inquiryValue(part.name)}',
+      'الماركة: ${_inquiryValue(part.manufacturer)}',
+      'الموديل: ${_inquiryValue(part.model)}',
+      'سنة الصنع: ${part.year == 0 ? 'غير محدد' : part.year}',
+      'الفئة: ${_inquiryValue(part.category)}',
+      'نوع الوقود: ${_inquiryValue(part.fuelType)}',
+      'حالة القطعة: ${_inquiryValue(part.status)}',
+      'السعر: $price',
+      'الرقم التسلسلي: ${_inquiryValue(part.serialNumber)}',
+      if (part.id.trim().isNotEmpty) 'معرف القطعة: ${part.id}',
+      '',
+      'أرجو تزويدي بمزيد من المعلومات عن هذه القطعة.',
+    ].join('\n');
+
+    final uri = Uri.https('wa.me', '/$_whatsAppNumber', {
+      'text': message,
+    });
+
+    try {
+      final opened = await launchUrl(
+        uri,
+        mode: LaunchMode.externalApplication,
+      );
+      if (opened || !mounted) return;
+    } catch (_) {
+      if (!mounted) return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('تعذّر فتح واتساب. يرجى المحاولة مرة أخرى.'),
+      ),
+    );
   }
 
   void _openFullScreenGallery(int initialIndex) {
@@ -335,6 +385,24 @@ class _PartDetailsPageState extends State<PartDetailsPage> {
                                   ],
                                 ),
                             ],
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        SizedBox(
+                          width: double.infinity,
+                          child: ElevatedButton.icon(
+                            onPressed: _openPartWhatsApp,
+                            icon: const Icon(Icons.chat_outlined, size: 22),
+                            label: const Text('استفسار عبر واتساب'),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFF087F5B),
+                              foregroundColor: Colors.white,
+                              minimumSize: const Size.fromHeight(52),
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
                           ),
                         ),
                         const SizedBox(height: 16),
