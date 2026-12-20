@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:parttec/screens/recommendation/request_recommendation_page.dart';
 import 'package:provider/provider.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:parttec/models/part.dart';
 import '../../theme/app_theme.dart';
 import 'package:geolocator/geolocator.dart';
-import '../../widgets/parts_widgets.dart';
 import '../order/MyOrdersDashboard.dart';
 import '../part/add_part_page.dart';
 import 'package:parttec/providers/currency_provider.dart';
@@ -23,26 +23,14 @@ import 'package:latlong2/latlong.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../providers/user_provider.dart';
 import '../../screens/profile/profile_page.dart';
-//
-import '../../widgets/gradient_background.dart';
-import '../../widgets/header_glow.dart';
-import '../../widgets/floating_search_bar.dart';
-import '../../widgets/category_chips_bar.dart';
+import '../../providers/cart_provider.dart';
+import '../../providers/favorites_provider.dart';
+import '../../providers/parts_provider.dart';
+import '../part/part_details_page.dart';
 import '../../pages/my_cars_section.dart';
 import '../location/location_picker_sheet.dart';
-import '../../drawer/drawer_item.dart';
 
-/*import 'widgets/header_glow.dart';
-import 'widgets/floating_search_bar.dart';
-import 'widgets/category_chips_bar.dart';
-import 'widgets/visibility_toggle.dart';
-import 'widgets/section_title.dart';
-
-import 'cars/my_cars_section.dart';
-
-import 'location/location_picker_sheet.dart';
-
-import 'drawer/drawer_item.dart';*/
+part 'home_components.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -67,9 +55,9 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
   final List<Map<String, dynamic>> _categories = const [
     {'label': 'محرك', 'icon': Icons.settings},
     {'label': 'هيكل', 'icon': Icons.car_repair},
-    {'label': 'فرامل', 'icon': Icons.settings_input_component},
-    {'label': 'كهرباء', 'icon': Icons.electrical_services},
-    {'label': 'إطارات', 'icon': Icons.circle},
+    {'label': 'فرامل', 'icon': Icons.album_outlined},
+    {'label': 'كهرباء', 'icon': Icons.bolt_outlined},
+    {'label': 'إطارات', 'icon': Icons.tire_repair},
     {'label': 'نظام التعليق', 'icon': Icons.sync_alt},
   ];
   int _selectedCategoryIndex = 0;
@@ -426,7 +414,7 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
         textDirection: TextDirection.rtl,
         child: Stack(
           children: [
-            const GradientBackground(),
+            const Positioned.fill(child: ColoredBox(color: Colors.white)),
             (provider.isLoadingAvailable && provider.availableParts.isEmpty)
                 ? const Center(child: CircularProgressIndicator())
                 : RefreshIndicator(
@@ -434,27 +422,38 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
                     displacement: 140,
                     strokeWidth: 2.8,
                     child: CustomScrollView(
-                      physics: const BouncingScrollPhysics(),
+                      physics: const BouncingScrollPhysics(
+                          parent: AlwaysScrollableScrollPhysics()),
                       slivers: [
                         SliverAppBar(
                           pinned: true,
                           stretch: true,
                           elevation: 0,
                           scrolledUnderElevation: 0,
-                          backgroundColor: AppColors.bgGradientA,
+                          backgroundColor: Colors.white,
+                          systemOverlayStyle: SystemUiOverlayStyle.dark,
                           surfaceTintColor: Colors.transparent,
-                          expandedHeight: 50,
+                          title: Image.asset('assets/images/logo.png',
+                              height: 44,
+                              fit: BoxFit.contain,
+                              errorBuilder: (_, __, ___) => const Text(
+                                  'PartTec',
+                                  style: TextStyle(
+                                      color: _ink,
+                                      fontWeight: FontWeight.w900))),
+                          centerTitle: false,
                           leading: Builder(
                             builder: (context) => IconButton(
-                              icon: const Icon(Icons.menu, color: Colors.white),
+                              icon: const Icon(Icons.menu_rounded, color: _ink),
                               onPressed: () =>
                                   _scaffoldKey.currentState?.openEndDrawer(),
                             ),
                           ),
                           actions: [
                             IconButton(
-                              icon: const Icon(Icons.shopping_cart,
-                                  color: Colors.white),
+                              tooltip: 'السلة',
+                              icon: const Icon(Icons.shopping_cart_outlined,
+                                  color: _ink, size: 28),
                               onPressed: () async {
                                 if (!await AuthGuard.requireLogin(context,
                                     action: 'عرض سلة المشتريات')) return;
@@ -465,82 +464,78 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
                               },
                             ),
                           ],
-                          flexibleSpace: FlexibleSpaceBar(
-                            titlePadding: const EdgeInsetsDirectional.only(
-                              start: 16,
-                              bottom: 12,
-                              end: 16,
-                            ),
-                            title: const Text(
-                              '',
-                              style: TextStyle(fontWeight: FontWeight.w700),
-                            ),
-                            background: Container(
-                              decoration: const BoxDecoration(
-                                gradient: LinearGradient(
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                  colors: [
-                                    AppColors.bgGradientA,
-                                    AppColors.bgGradientB,
-                                    AppColors.bgGradientC,
-                                  ],
+                        ),
+                        SliverToBoxAdapter(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            child: Material(
+                              color: _ice,
+                              borderRadius: BorderRadius.circular(12),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(12),
+                                onTap: _pinUserLocationToProfile,
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 12, vertical: 9),
+                                  child: Row(children: [
+                                    const Icon(Icons.location_on_outlined,
+                                        size: 21, color: _ink),
+                                    const SizedBox(width: 6),
+                                    Expanded(
+                                        child: Text(
+                                            _loadingLocationName
+                                                ? 'جارٍ تحديد الموقع…'
+                                                : _locationName ??
+                                                    'حدّد موقع التوصيل',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                                color: _ink,
+                                                fontWeight: FontWeight.w600))),
+                                    const Icon(
+                                        Icons.keyboard_arrow_down_rounded,
+                                        color: _ink),
+                                  ]),
                                 ),
                               ),
-                              child: const HeaderGlow(),
                             ),
                           ),
                         ),
                         SliverPersistentHeader(
                           pinned: true,
                           delegate: _SearchBarHeader(
-                            minExtent: 128,
-                            maxExtent: 128,
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 16),
-                                  child: FloatingSearchBar(
-                                    controller: _serialController,
-                                    onSearch: _performSearch,
-                                    onClear: _clearSearch,
-                                    onChanged: (_) => _performSearch(),
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 16),
-                                  child: _VisibilityToggle(
-                                    isPrivate: provider.isPrivate,
-                                    onChanged: (val) async {
-                                      if (val &&
-                                          !await AuthGuard.requireLogin(context,
-                                              action:
-                                                  'عرض القطع المتوافقة مع سياراتك')) {
-                                        return;
-                                      }
-                                      provider.toggleIsPrivate();
-                                    },
-                                  ),
-                                ),
-                              ],
+                            minExtent: 74,
+                            maxExtent: 74,
+                            child: _HomeSearch(
+                              controller: _serialController,
+                              search: _performSearch,
+                              clear: _clearSearch,
+                              filter: _openCategories,
                             ),
                           ),
                         ),
                         SliverToBoxAdapter(
-                          child: Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                            child: _SectionTitle(title: ''),
+                          child: _GarageBanner(
+                            cars: provider.userCars,
+                            manage: _manageCars,
+                            isPrivate: provider.isPrivate,
+                            onChanged: (val) async {
+                              if (val == provider.isPrivate) return;
+                              if (val &&
+                                  !await AuthGuard.requireLogin(context,
+                                      action:
+                                          'عرض القطع المتوافقة مع سياراتك')) {
+                                return;
+                              }
+                              provider.toggleIsPrivate();
+                            },
                           ),
                         ),
                         SliverToBoxAdapter(
-                          child: CategoryChipsBar(
-                            categories: _categories,
-                            selectedIndex: _selectedCategoryIndex,
-                            onChanged: (i) =>
+                          child: _Categories(
+                            items: _categories,
+                            index: _selectedCategoryIndex,
+                            select: (i) =>
                                 setState(() => _selectedCategoryIndex = i),
                           ),
                         ),
@@ -563,21 +558,31 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
                           SliverToBoxAdapter(
                             child: SizedBox(
                               height: 260,
-                              child: ListView.builder(
-                                scrollDirection: Axis.horizontal,
-                                reverse: false,
-                                padding:
-                                    const EdgeInsets.symmetric(horizontal: 16),
-                                itemCount: _searchResults.length,
-                                itemBuilder: (_, i) {
-                                  return SizedBox(
-                                      width: 180,
-                                      child: PartCard(part: _searchResults[i]));
-                                },
-                              ),
+                              child: _searchResults.isEmpty
+                                  ? const Center(
+                                      child: Text('لا توجد نتائج مطابقة'))
+                                  : ListView.builder(
+                                      scrollDirection: Axis.horizontal,
+                                      reverse: false,
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 16),
+                                      itemCount: _searchResults.length,
+                                      itemBuilder: (_, i) {
+                                        return SizedBox(
+                                            width: 180,
+                                            child: _HomePartCard(
+                                                part: _searchResults[i]));
+                                      },
+                                    ),
                             ),
                           ),
                         ] else ...[
+                          const SliverToBoxAdapter(
+                            child: Padding(
+                              padding: EdgeInsets.fromLTRB(16, 12, 16, 8),
+                              child: _SectionTitle(title: 'قطع متوفرة'),
+                            ),
+                          ),
                           SliverToBoxAdapter(
                             child: Builder(
                               builder: (context) {
@@ -606,7 +611,8 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
                                           return Center(
                                             child: SizedBox(
                                               width: 180,
-                                              child: PartCard(part: parts[i]),
+                                              child:
+                                                  _HomePartCard(part: parts[i]),
                                             ),
                                           );
                                         },
@@ -625,286 +631,14 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
                             ),
                           ),
                         ],
-                        SliverToBoxAdapter(
-                          child: Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 140),
-                            child: MyCarsSection(),
-                          ),
-                        ),
+                        const SliverToBoxAdapter(child: SizedBox(height: 64)),
                       ],
                     ),
                   ),
           ],
         ),
       ),
-      endDrawer: Drawer(
-        child: SafeArea(
-          child: Container(
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [
-                  Color.fromARGB(255, 4, 49, 101),
-                  Color.fromARGB(255, 34, 89, 215)
-                ],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-            ),
-            child: Column(
-              children: [
-                Container(
-                  width: double.infinity,
-                  padding:
-                      const EdgeInsets.symmetric(vertical: 40, horizontal: 16),
-                  decoration: const BoxDecoration(
-                    color: Colors.white24,
-                    borderRadius: BorderRadius.only(
-                      bottomLeft: Radius.circular(20),
-                      bottomRight: Radius.circular(20),
-                    ),
-                  ),
-                  child: Consumer<UserProvider>(
-                    builder: (context, userProvider, _) {
-                      final userName =
-                          userProvider.profile?.name?.trim().isNotEmpty == true
-                              ? userProvider.profile!.name!.trim()
-                              : 'مستخدم PartTec';
-
-                      final imageUrl = userProvider.profile?.imageUrl;
-                      final hasImage =
-                          imageUrl != null && imageUrl.trim().isNotEmpty;
-
-                      final ImageProvider? avatarProvider =
-                          hasImage ? NetworkImage(imageUrl) : null;
-
-                      return Row(
-                        children: [
-                          GestureDetector(
-                            onTap: avatarProvider == null
-                                ? null
-                                : () =>
-                                    _showCircularProfilePreview(avatarProvider),
-                            child: CircleAvatar(
-                              radius: 30,
-                              backgroundColor: Colors.white,
-                              backgroundImage: avatarProvider,
-                              child: avatarProvider == null
-                                  ? const Icon(
-                                      Icons.person,
-                                      size: 30,
-                                      color: Colors.blueAccent,
-                                    )
-                                  : null,
-                            ),
-                          ),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: Text(
-                              _isGuest
-                                  ? 'تصفح كزائر\n$userName'
-                                  : 'مرحباً بك\n$userName',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
-                                height: 1.3,
-                              ),
-                            ),
-                          ),
-                        ],
-                      );
-                    },
-                  ),
-                ),
-                const SizedBox(height: 20),
-                Expanded(
-                  child: ListView(
-                    padding: const EdgeInsets.symmetric(horizontal: 2),
-                    children: [
-                      if (_isGuest)
-                        drawerItem(
-                          icon: Icons.login,
-                          title: 'تسجيل الدخول أو إنشاء حساب',
-                          subtitle: 'للاستفادة من الشراء وحفظ بياناتك',
-                          color: Colors.lightBlueAccent,
-                          onTap: () {
-                            Navigator.pop(context);
-                            Navigator.of(context).push(MaterialPageRoute(
-                              builder: (_) => const AuthPage(),
-                            ));
-                          },
-                        ),
-                      drawerItem(
-                        icon: Icons.person,
-                        title: 'البروفايل',
-                        color: Colors.orange,
-                        onTap: () async {
-                          Navigator.pop(context);
-                          if (!await AuthGuard.requireLogin(context,
-                              action: 'عرض الملف الشخصي')) return;
-                          await context.read<UserProvider>().fetchMyProfile();
-                          if (!context.mounted) return;
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                                builder: (_) => const ProfilePage()),
-                          );
-                        },
-                      ),
-                      drawerItem(
-                        icon: Icons.support_agent,
-                        title: 'الاتصال بالدعم',
-                        subtitle: 'تواصل معنا عبر واتساب',
-                        color: Colors.green,
-                        onTap: () {
-                          Navigator.pop(context);
-                          _openWhatsApp();
-                        },
-                      ),
-                      Card(
-                        elevation: 3,
-                        margin: const EdgeInsets.symmetric(
-                            vertical: 6, horizontal: 4),
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(15)),
-                        child: ListTile(
-                          leading: CircleAvatar(
-                            backgroundColor: Colors.amber.withOpacity(0.2),
-                            child: const Icon(Icons.attach_money,
-                                color: Colors.amber),
-                          ),
-                          title: const Text(
-                            'العملة',
-                            style: TextStyle(fontWeight: FontWeight.w600),
-                          ),
-                          trailing: Consumer<CurrencyProvider>(
-                            builder: (context, currencyProv, _) {
-                              return DropdownButton<String>(
-                                value: currencyProv.currency,
-                                underline: const SizedBox(),
-                                items: const [
-                                  DropdownMenuItem(
-                                    value: "USD",
-                                    child: Text("USD"),
-                                  ),
-                                  DropdownMenuItem(
-                                    value: "SYP",
-                                    child: Text("SYP"),
-                                  ),
-                                ],
-                                onChanged: (value) {
-                                  if (value != null) {
-                                    context
-                                        .read<CurrencyProvider>()
-                                        .changeCurrency(value);
-                                  }
-                                },
-                              );
-                            },
-                          ),
-                        ),
-                      ),
-                      drawerItem(
-                        icon: Icons.logout,
-                        title: _isGuest ? 'تسجيل الدخول' : 'تسجيل الخروج',
-                        color: Colors.redAccent,
-                        onTap: () async {
-                          if (_isGuest) {
-                            Navigator.pop(context);
-                            Navigator.of(context).push(MaterialPageRoute(
-                              builder: (_) => const AuthPage(),
-                            ));
-                            return;
-                          }
-                          final ok = await _confirmLogout();
-                          if (ok) {
-                            Navigator.of(context).pop();
-                            await _logout();
-                          }
-                        },
-                      ),
-                      drawerItem(
-                        icon: Icons.location_on,
-                        title: 'تثبيت موقعي في الحساب',
-                        subtitle: _pinnedLocation == null
-                            ? 'اضغط لتحديد الموقع'
-                            : _loadingLocationName
-                                ? 'جاري تحديد المنطقة...'
-                                : (_locationName ?? 'غير معروف'),
-                        color: Colors.blueAccent,
-                        onTap: () async {
-                          Navigator.of(context).pop();
-                          await _pinUserLocationToProfile();
-                        },
-                      ),
-                      drawerItem(
-                        icon: Icons.delete_forever,
-                        title: 'حذف الحساب',
-                        color: Colors.red,
-                        onTap: () async {
-                          if (!await AuthGuard.requireLogin(context,
-                              action: 'حذف الحساب')) return;
-                          final confirm = await showDialog<bool>(
-                            context: context,
-                            builder: (context) {
-                              return AlertDialog(
-                                title: const Text("تأكيد حذف الحساب"),
-                                content:
-                                    const Text("هل أنت متأكد من حذف الحساب؟"),
-                                actions: [
-                                  TextButton(
-                                    onPressed: () =>
-                                        Navigator.pop(context, false),
-                                    child: const Text("إلغاء"),
-                                  ),
-                                  ElevatedButton(
-                                    onPressed: () =>
-                                        Navigator.pop(context, true),
-                                    child: const Text("حذف"),
-                                  ),
-                                ],
-                              );
-                            },
-                          );
-
-                          if (confirm == true) {
-                            final uid = await SessionStore.userId();
-
-                            if (uid == null || uid.isEmpty) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                    content: Text(
-                                        "لم يتم العثور على معرف المستخدم")),
-                              );
-                              return;
-                            }
-
-                            final success = await context
-                                .read<UserProvider>()
-                                .deleteUser(uid);
-
-                            if (success) {
-                              await SessionStore.clear();
-
-                              if (!context.mounted) return;
-
-                              Navigator.of(context).pushAndRemoveUntil(
-                                MaterialPageRoute(
-                                    builder: (_) => const AuthPage()),
-                                (route) => false,
-                              );
-                            }
-                          }
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
+      endDrawer: _buildHomeDrawer(context),
       floatingActionButton: ScaleTransition(
         scale: _fabAnimation,
         child: Container(
@@ -955,6 +689,449 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
     );
   }
 
+  Future<void> _manageCars() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.white,
+      showDragHandle: true,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(
+              12, 0, 12, 24 + MediaQuery.viewInsetsOf(ctx).bottom),
+          child: const MyCarsSection(),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openCategories() async {
+    final selected = await showModalBottomSheet<int>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: Colors.white,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: SafeArea(
+            child: ListView(shrinkWrap: true, children: [
+          for (var i = 0; i < _categories.length; i++)
+            ListTile(
+              selected: _selectedCategoryIndex == i,
+              leading: Icon(_categories[i]['icon'] as IconData),
+              title: Text(_categories[i]['label'] as String),
+              trailing:
+                  i == _selectedCategoryIndex ? const Icon(Icons.check) : null,
+              onTap: () => Navigator.pop(ctx, i),
+            ),
+        ])),
+      ),
+    );
+    if (!mounted || selected == null) return;
+    _clearSearch();
+    setState(() => _selectedCategoryIndex = selected);
+  }
+
+  Widget _buildHomeDrawer(BuildContext context) {
+    final width =
+        (MediaQuery.sizeOf(context).width * 0.88).clamp(0.0, 360.0).toDouble();
+    return Drawer(
+      width: width,
+      backgroundColor: Colors.white,
+      elevation: 3,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.horizontal(left: Radius.circular(24)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Directionality(
+        textDirection: TextDirection.rtl,
+        child: SafeArea(
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 16, 5),
+                child: Row(children: [
+                  Image.asset(
+                    'assets/images/logo.png',
+                    height: 40,
+                    width: 116,
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, __, ___) => const Text('PartTec',
+                        style: TextStyle(
+                            color: _ink,
+                            fontSize: 22,
+                            fontWeight: FontWeight.w900)),
+                  ),
+                  const Spacer(),
+                  Material(
+                    color: _ice,
+                    borderRadius: BorderRadius.circular(12),
+                    child: IconButton(
+                      tooltip: 'إغلاق القائمة',
+                      icon: const Icon(Icons.close_rounded, color: _ink),
+                      onPressed: () => Navigator.pop(context),
+                    ),
+                  ),
+                ]),
+              ),
+              Expanded(
+                child: ListView(
+                  physics: const BouncingScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(14, 8, 14, 20),
+                  children: [
+                    _buildDrawerProfile(context),
+                    const SizedBox(height: 18),
+                    const _DrawerSectionLabel('الحساب'),
+                    _drawerGroup([
+                      _drawerTile(
+                        icon: Icons.person_outline_rounded,
+                        title: 'الملف الشخصي',
+                        subtitle: 'عرض وتعديل بيانات حسابك',
+                        onTap: () async {
+                          Navigator.pop(context);
+                          if (!await AuthGuard.requireLogin(context,
+                              action: 'عرض الملف الشخصي')) return;
+                          if (!context.mounted) return;
+                          await context.read<UserProvider>().fetchMyProfile();
+                          if (!context.mounted) return;
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (_) => const ProfilePage()),
+                          );
+                        },
+                      ),
+                      _drawerTile(
+                        icon: Icons.location_on_outlined,
+                        title: 'تثبيت موقعي في الحساب',
+                        subtitle: _pinnedLocation == null
+                            ? 'اضغط لتحديد الموقع'
+                            : _loadingLocationName
+                                ? 'جاري تحديد المنطقة...'
+                                : (_locationName ?? 'غير معروف'),
+                        onTap: () async {
+                          Navigator.of(context).pop();
+                          await _pinUserLocationToProfile();
+                        },
+                      ),
+                    ]),
+                    const SizedBox(height: 18),
+                    const _DrawerSectionLabel('التفضيلات'),
+                    _drawerGroup([
+                      Consumer<CurrencyProvider>(
+                        builder: (context, currencyProv, _) {
+                          return _drawerTile(
+                            icon: Icons.currency_exchange_rounded,
+                            title: 'العملة',
+                            subtitle: 'عملة عرض الأسعار',
+                            trailing: Container(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 8),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: _border),
+                              ),
+                              child: DropdownButtonHideUnderline(
+                                child: DropdownButton<String>(
+                                  value: currencyProv.currency == 'SYP'
+                                      ? 'SYP'
+                                      : 'USD',
+                                  isDense: true,
+                                  icon: const Icon(
+                                      Icons.keyboard_arrow_down_rounded,
+                                      color: _blue),
+                                  dropdownColor: Colors.white,
+                                  style: const TextStyle(
+                                      color: _ink,
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w700),
+                                  items: const [
+                                    DropdownMenuItem(
+                                        value: 'USD', child: Text('USD')),
+                                    DropdownMenuItem(
+                                        value: 'SYP', child: Text('SYP')),
+                                  ],
+                                  onChanged: (value) {
+                                    if (value != null) {
+                                      context
+                                          .read<CurrencyProvider>()
+                                          .changeCurrency(value);
+                                    }
+                                  },
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ]),
+                    const SizedBox(height: 18),
+                    const _DrawerSectionLabel('المساعدة'),
+                    _drawerGroup([
+                      _drawerTile(
+                        icon: Icons.support_agent_rounded,
+                        title: 'الاتصال بالدعم',
+                        subtitle: 'تواصل معنا عبر واتساب',
+                        color: const Color(0xFF087F5B),
+                        onTap: () {
+                          Navigator.pop(context);
+                          _openWhatsApp();
+                        },
+                      ),
+                    ]),
+                    if (!_isGuest) ...[
+                      const SizedBox(height: 18),
+                      const _DrawerSectionLabel('إدارة الحساب'),
+                      _drawerGroup([
+                        _drawerTile(
+                          icon: Icons.logout_rounded,
+                          title: 'تسجيل الخروج',
+                          onTap: () async {
+                            final ok = await _confirmLogout();
+                            if (ok && mounted) {
+                              Navigator.of(context).pop();
+                              await _logout();
+                            }
+                          },
+                        ),
+                        _drawerTile(
+                          icon: Icons.delete_outline_rounded,
+                          title: 'حذف الحساب',
+                          color: const Color(0xFFB91C1C),
+                          onTap: () => _deleteAccountFromDrawer(context),
+                        ),
+                      ]),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDrawerProfile(BuildContext context) {
+    return Consumer<UserProvider>(
+      builder: (_, userProvider, __) {
+        final userName = userProvider.profile?.name?.trim();
+        final imageUrl = userProvider.profile?.imageUrl;
+        final ImageProvider? avatarProvider =
+            !_isGuest && imageUrl != null && imageUrl.trim().isNotEmpty
+                ? NetworkImage(imageUrl)
+                : null;
+        return Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFF16457F), Color(0xFF071D40)],
+              begin: Alignment.topRight,
+              end: Alignment.bottomLeft,
+            ),
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              GestureDetector(
+                onTap: avatarProvider == null
+                    ? null
+                    : () => _showCircularProfilePreview(avatarProvider),
+                child: CircleAvatar(
+                  radius: 28,
+                  backgroundColor: Colors.white,
+                  foregroundImage: avatarProvider,
+                  onForegroundImageError:
+                      avatarProvider != null ? (_, __) {} : null,
+                  child: const Icon(Icons.person_outline_rounded,
+                      color: _blue, size: 31),
+                ),
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                    Text(
+                      _isGuest ? 'أهلاً بك في PartTec' : 'مرحباً بك',
+                      style: const TextStyle(
+                          color: Color(0xFFB9D7FF),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      _isGuest
+                          ? 'تصفح كزائر'
+                          : (userName?.isNotEmpty == true
+                              ? userName!
+                              : 'مستخدم PartTec'),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 17,
+                          height: 1.25,
+                          fontWeight: FontWeight.w800),
+                    ),
+                  ])),
+            ]),
+            if (_isGuest) ...[
+              const SizedBox(height: 14),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: () {
+                    Navigator.pop(context);
+                    Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const AuthPage()));
+                  },
+                  icon: const Icon(Icons.login_rounded, size: 20),
+                  label: const Text('تسجيل الدخول أو إنشاء حساب',
+                      textAlign: TextAlign.center),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    foregroundColor: _ink,
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 13),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(11)),
+                  ),
+                ),
+              ),
+            ],
+          ]),
+        );
+      },
+    );
+  }
+
+  Widget _drawerGroup(List<Widget> children) {
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: const Color(0xFFF0F3F8),
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Column(children: [
+        for (var i = 0; i < children.length; i++) ...[
+          if (i > 0)
+            const Divider(
+                height: 1, indent: 12, endIndent: 12, color: Color(0xFFDCE4EF)),
+          children[i],
+        ],
+      ]),
+    );
+  }
+
+  Widget _drawerTile({
+    required IconData icon,
+    required String title,
+    String? subtitle,
+    Color color = _blue,
+    Widget? trailing,
+    VoidCallback? onTap,
+  }) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+          child: Row(children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: color.withOpacity(0.11),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(icon, size: 22, color: color),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                  Text(title,
+                      style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 13,
+                          color:
+                              color == const Color(0xFFB91C1C) ? color : _ink)),
+                  if (subtitle != null) ...[
+                    const SizedBox(height: 3),
+                    Text(subtitle,
+                        style: const TextStyle(
+                            color: Color(0xFF526078),
+                            fontSize: 12,
+                            height: 1.35)),
+                  ],
+                ])),
+            const SizedBox(width: 5),
+            trailing ??
+                const Icon(Icons.chevron_left_rounded,
+                    size: 20, color: Color(0xFF64748B)),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _deleteAccountFromDrawer(BuildContext context) async {
+    if (!await AuthGuard.requireLogin(context, action: 'حذف الحساب')) return;
+    if (!context.mounted) return;
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text('تأكيد حذف الحساب'),
+          content: const Text('هل أنت متأكد من حذف الحساب؟'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('إلغاء'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFB91C1C),
+                  foregroundColor: Colors.white),
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('حذف'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirm != true || !context.mounted) return;
+    final uid = await SessionStore.userId();
+    if (!context.mounted) return;
+    if (uid == null || uid.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('لم يتم العثور على معرف المستخدم')));
+      return;
+    }
+    final success = await context.read<UserProvider>().deleteUser(uid);
+    if (success) {
+      await SessionStore.clear();
+      if (!context.mounted) return;
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const AuthPage()),
+        (route) => false,
+      );
+    } else if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('تعذّر حذف الحساب. يرجى المحاولة مرة أخرى.')));
+    }
+  }
+
   Widget _buildBottomAppBar() {
     return BottomAppBar(
       elevation: 10,
@@ -966,18 +1143,18 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
         child: Row(
           children: [
             Expanded(
-              child: IconButton(
-                tooltip: 'الإشعارات',
-                icon: Icon(Icons.notifications,
-                    color: _selectedIndex == 0 ? Colors.blue : Colors.grey),
+              child: _NavAction(
+                label: 'الإشعارات',
+                icon: Icons.notifications_none_rounded,
+                active: _selectedIndex == 0,
                 onPressed: () => setState(() => _selectedIndex = 0),
               ),
             ),
             Expanded(
-              child: IconButton(
-                tooltip: 'طلباتي',
-                icon: Icon(Icons.history,
-                    color: _selectedIndex == 1 ? Colors.blue : Colors.grey),
+              child: _NavAction(
+                label: 'طلباتي',
+                icon: Icons.receipt_long_outlined,
+                active: _selectedIndex == 1,
                 onPressed: () async {
                   if (!await AuthGuard.requireLogin(context,
                       action: 'عرض طلباتك')) return;
@@ -1005,10 +1182,10 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
             ),
             const SizedBox(width: 48),
             Expanded(
-              child: IconButton(
-                tooltip: 'المفضلة',
-                icon: Icon(Icons.favorite,
-                    color: _selectedIndex == 3 ? Colors.blue : Colors.grey),
+              child: _NavAction(
+                label: 'المفضلة',
+                icon: Icons.favorite_border_rounded,
+                active: _selectedIndex == 3,
                 onPressed: () async {
                   if (!await AuthGuard.requireLogin(context,
                       action: 'عرض القطع المفضلة')) return;
@@ -1022,10 +1199,10 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
               ),
             ),
             Expanded(
-              child: IconButton(
-                tooltip: 'السجل',
-                icon: Icon(Icons.history,
-                    color: _selectedIndex == 2 ? Colors.blue : Colors.grey),
+              child: _NavAction(
+                label: 'السجل',
+                icon: Icons.history_rounded,
+                active: _selectedIndex == 2,
                 onPressed: () async {
                   if (!await AuthGuard.requireLogin(context,
                       action: 'عرض سجل الطلبات')) return;
@@ -1059,7 +1236,6 @@ class _SearchBarHeader extends SliverPersistentHeaderDelegate {
   double get minExtent => _minExtent;
   @override
   double get maxExtent => _maxExtent;
-  @override
   @override
   Widget build(
       BuildContext context, double shrinkOffset, bool overlapsContent) {
@@ -1096,73 +1272,19 @@ class _SectionTitle extends StatelessWidget {
   }
 }
 
-class _VisibilityToggle extends StatelessWidget {
-  final bool isPrivate;
-  final ValueChanged<bool> onChanged;
-
-  const _VisibilityToggle({
-    required this.isPrivate,
-    required this.onChanged,
-  });
+class _DrawerSectionLabel extends StatelessWidget {
+  final String text;
+  const _DrawerSectionLabel(this.text);
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: 42,
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.06),
-            blurRadius: 8,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          _segmentButton(
-            label: 'كل القطع',
-            selected: !isPrivate,
-            onTap: () => onChanged(false),
-          ),
-          _segmentButton(
-            label: 'قطع لسيارتي',
-            selected: isPrivate,
-            onTap: () => onChanged(true),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _segmentButton({
-    required String label,
-    required bool selected,
-    required VoidCallback onTap,
-  }) {
-    return Expanded(
-      child: GestureDetector(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 250),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: selected ? Colors.blue : Colors.transparent,
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontWeight: FontWeight.bold,
-              color: selected ? Colors.white : Colors.black87,
-              fontSize: 13,
-            ),
-          ),
-        ),
-      ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+      child: Text(text,
+          style: const TextStyle(
+              color: Color(0xFF526078),
+              fontSize: 12,
+              fontWeight: FontWeight.w800)),
     );
   }
 }
