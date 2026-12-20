@@ -824,7 +824,7 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
                           return _drawerTile(
                             icon: Icons.currency_exchange_rounded,
                             title: 'العملة',
-                            subtitle: 'عملة عرض الأسعار',
+                            subtitle: currencyProv.rateSubtitle,
                             trailing: Container(
                               padding:
                                   const EdgeInsets.symmetric(horizontal: 8),
