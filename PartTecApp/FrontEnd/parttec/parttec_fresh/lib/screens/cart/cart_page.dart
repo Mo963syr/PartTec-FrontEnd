@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:provider/provider.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../providers/currency_provider.dart';
-import '../../theme/app_theme.dart';
-import '../../widgets/ui_kit.dart';
 import '../../providers/cart_provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../models/cart_item.dart';
@@ -13,6 +12,12 @@ import '../order/order_summary_page.dart';
 import '../../utils/session_store.dart';
 import '../location/simple_location_picker_page.dart';
 import '../../utils/auth_guard.dart';
+
+const _cartInk = Color(0xFF0A1933);
+const _cartBlue = Color(0xFF1462EB);
+const _cartSurface = Color(0xFFE2E8F0);
+const _cartBorder = Color(0xFFCBD5E1);
+const _cartMuted = Color(0xFF46536B);
 
 class CartPage extends StatefulWidget {
   const CartPage({super.key});
@@ -297,153 +302,94 @@ class _CartPageState extends State<CartPage> {
     required bool enabled,
     required VoidCallback? onTap,
   }) {
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 180),
-      width: 34,
-      height: 34,
-      decoration: BoxDecoration(
-        color: enabled ? Colors.white : Colors.grey.shade200,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: enabled ? Colors.grey.shade300 : Colors.grey.shade200,
-        ),
-        boxShadow: enabled
-            ? const [
-                BoxShadow(
-                  color: Colors.black12,
-                  blurRadius: 3,
-                  offset: Offset(0, 1),
-                ),
-              ]
-            : [],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(10),
-          onTap: onTap,
-          child: Icon(
-            icon,
-            size: 18,
-            color: enabled ? Colors.black87 : Colors.grey,
-          ),
-        ),
+    return Material(
+      color: enabled ? Colors.white : const Color(0xFFE2E8F0),
+      borderRadius: BorderRadius.circular(9),
+      child: IconButton(
+        tooltip: icon == Icons.add_rounded ? 'زيادة الكمية' : 'إنقاص الكمية',
+        constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+        padding: EdgeInsets.zero,
+        iconSize: 22,
+        color: _cartBlue,
+        disabledColor: const Color(0xFF94A3B8),
+        onPressed: enabled ? onTap : null,
+        icon: Icon(icon),
       ),
     );
   }
 
-  Widget _buildQuantityControl(
-    CartItem item,
-    CartProvider cartProvider,
-  ) {
+  Widget _buildQuantityControl(CartItem item, CartProvider cartProvider) {
     final itemId = item.id;
-    final bool isUpdating = itemId != null && _updatingItemIds.contains(itemId);
-
+    final isUpdating = itemId != null && _updatingItemIds.contains(itemId);
     final totalStock = _stockForItem(cartProvider, item);
     final cartQty = item.quantity;
-    final remainingToAdd = (totalStock - cartQty).clamp(0, 999999);
-
-    final bool canDecrease = cartQty > 1 && !isUpdating;
-    final bool canIncrease = remainingToAdd > 0 && !isUpdating;
+    final canDecrease = itemId != null && cartQty > 1 && !isUpdating;
+    final canIncrease = itemId != null && totalStock > cartQty && !isUpdating;
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        color: Colors.grey.shade100,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.grey.shade300),
+        color: const Color(0xFFDCE4EF),
+        borderRadius: BorderRadius.circular(12),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _buildModernQtyButton(
-            icon: Icons.remove,
-            enabled: canDecrease,
-            onTap: canDecrease
-                ? () => _changeQuantity(item: item, increase: false)
-                : null,
-          ),
-          Container(
-            margin: const EdgeInsets.symmetric(horizontal: 10),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(10),
-            ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        _buildModernQtyButton(
+          icon: Icons.add_rounded,
+          enabled: canIncrease,
+          onTap: () => _changeQuantity(item: item, increase: true),
+        ),
+        SizedBox(
+          width: 38,
+          height: 40,
+          child: Center(
             child: isUpdating
                 ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : Text(
-                    '$cartQty',
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
+                    width: 17,
+                    height: 17,
+                    child: CircularProgressIndicator(
+                        strokeWidth: 2, color: _cartBlue))
+                : FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text('$cartQty',
+                        style: const TextStyle(
+                            color: _cartInk,
+                            fontWeight: FontWeight.w900,
+                            fontSize: 16))),
           ),
-          _buildModernQtyButton(
-            icon: Icons.add,
-            enabled: canIncrease,
-            onTap: canIncrease
-                ? () => _changeQuantity(item: item, increase: true)
-                : () {
-                    String msg;
-                    if (totalStock <= 0) {
-                      msg = 'هذه القطعة غير متوفرة حالياً';
-                    } else {
-                      msg = 'وصلت للحد الأقصى المتاح لهذه القطعة';
-                    }
-
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(msg)),
-                    );
-                  },
-          ),
-        ],
-      ),
+        ),
+        _buildModernQtyButton(
+          icon: Icons.remove_rounded,
+          enabled: canDecrease,
+          onTap: () => _changeQuantity(item: item, increase: false),
+        ),
+      ]),
     );
   }
 
-  Widget _buildQuantitySection(
-    CartItem item,
-    CartProvider cartProvider,
-  ) {
-    final totalStock = _stockForItem(cartProvider, item);
-    final cartQty = item.quantity;
-    final remainingToAdd = (totalStock - cartQty).clamp(0, 999999);
-
-    String stockText;
-    Color stockColor;
-
-    if (totalStock <= 0) {
-      stockText = 'غير متوفر حالياً';
-      stockColor = Colors.red;
-    } else if (remainingToAdd <= 0) {
-      stockText = 'وصلت للحد الأقصى المتاح';
-      stockColor = Colors.orange;
-    } else {
-      stockText = 'المخزون: $totalStock | يمكن إضافة: $remainingToAdd';
-      stockColor = Colors.grey.shade700;
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _buildQuantityControl(item, cartProvider),
-        const SizedBox(height: 6),
-        Text(
-          stockText,
-          style: TextStyle(
-            fontSize: 12,
-            color: stockColor,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ],
-    );
+  Widget _buildStockLabel(CartItem item, CartProvider cart) {
+    final stock = _stockForItem(cart, item);
+    final remaining = (stock - item.quantity).clamp(0, 999999);
+    final color = stock <= 0
+        ? const Color(0xFFB91C1C)
+        : remaining <= 0
+            ? const Color(0xFF92400E)
+            : const Color(0xFF166534);
+    final label = stock <= 0
+        ? 'غير متوفر حالياً'
+        : remaining <= 0
+            ? 'المخزون: $stock • الحد الأقصى'
+            : 'المخزون: $stock • متاح للإضافة: $remaining';
+    return Row(children: [
+      Icon(
+          stock <= 0 ? Icons.error_outline_rounded : Icons.inventory_2_outlined,
+          size: 15,
+          color: color),
+      const SizedBox(width: 5),
+      Expanded(
+          child: Text(label,
+              style: TextStyle(
+                  color: color, fontSize: 12, fontWeight: FontWeight.w600))),
+    ]);
   }
 
   Widget _buildCartItemCard({
@@ -451,176 +397,315 @@ class _CartPageState extends State<CartPage> {
     required CartItem item,
     required CartProvider cartProvider,
     required CurrencyProvider currency,
-    required int index,
   }) {
     final part = item.part;
-    final itemTotal = part.price * item.quantity;
-    final imageUrl = part.imageUrl;
+    final vehicle = [
+      part.manufacturer ?? '',
+      part.model,
+      if (part.year != 0) part.year.toString(),
+    ].where((value) => value.trim().isNotEmpty).join(' • ');
+    final imageUrl = part.imageUrl.trim().isNotEmpty
+        ? part.imageUrl
+        : (part.images.isNotEmpty ? part.images.first : '');
+    final imageFallback = const Center(
+      child: Icon(Icons.image_not_supported_outlined,
+          color: Color(0xFF64748B), size: 32),
+    );
+    final isUpdating = item.id != null && _updatingItemIds.contains(item.id);
 
     return Container(
-      margin: const EdgeInsets.symmetric(vertical: 8),
+      margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: const [
-          BoxShadow(
-            color: Colors.black12,
-            blurRadius: 6,
-            offset: Offset(0, 3),
-          ),
-        ],
+        color: _cartSurface,
+        borderRadius: BorderRadius.circular(17),
+        border: Border.all(color: _cartBorder),
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 28,
-            child: IconButton(
-              tooltip: 'حذف',
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(),
-              icon: const Icon(Icons.delete, color: Colors.red),
-              onPressed: () => _confirmDelete(context, cartProvider, index),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  part.name,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.right,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 15.5,
-                    height: 1.3,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  currency.formatPrice(part.price),
-                  textAlign: TextAlign.right,
-                  style: TextStyle(
-                    color: AppColors.success,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 14,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: _buildQuantitySection(item, cartProvider),
-                ),
-                if (item.quantity > 1) ...[
-                  const SizedBox(height: 10),
-                  Text(
-                    'إجمالي الصنف: ${currency.formatPrice(itemTotal)}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.right,
-                    style: TextStyle(
-                      color: AppColors.primary,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 13.5,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(width: 12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(12),
-            child: Image.network(
-              imageUrl,
-              width: 78,
-              height: 78,
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => Container(
-                width: 78,
-                height: 78,
-                color: Colors.grey.shade200,
-                child: const Icon(Icons.broken_image),
+            child: SizedBox(
+              width: 88,
+              height: 88,
+              child: ColoredBox(
+                color: const Color(0xFFCBD5E1),
+                child: imageUrl.isEmpty
+                    ? imageFallback
+                    : Image.network(
+                        imageUrl,
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, __, ___) => imageFallback,
+                      ),
               ),
             ),
           ),
-        ],
-      ),
+          const SizedBox(width: 10),
+          Expanded(
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                Text(part.name,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        color: _cartInk,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 16,
+                        height: 1.3)),
+                if (vehicle.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(vehicle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: _cartMuted, fontSize: 12)),
+                ],
+                const SizedBox(height: 6),
+                Text(currency.formatPrice(part.price),
+                    style: const TextStyle(
+                        color: _cartBlue,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800)),
+                const Text('سعر القطعة',
+                    style: TextStyle(color: _cartMuted, fontSize: 11)),
+              ])),
+          const SizedBox(width: 4),
+          Material(
+            color: const Color(0xFFFCE5E5),
+            borderRadius: BorderRadius.circular(10),
+            child: IconButton(
+              tooltip: 'حذف القطعة من السلة',
+              constraints: const BoxConstraints.tightFor(width: 36, height: 40),
+              padding: EdgeInsets.zero,
+              icon: const Icon(Icons.delete_outline_rounded,
+                  color: Color(0xFFB91C1C), size: 21),
+              onPressed: item.id == null || isUpdating
+                  ? null
+                  : () => _confirmDelete(context, cartProvider, item),
+            ),
+          ),
+        ]),
+        const SizedBox(height: 10),
+        _buildStockLabel(item, cartProvider),
+        const SizedBox(height: 10),
+        const Divider(height: 1, color: _cartBorder),
+        const SizedBox(height: 10),
+        Row(children: [
+          _buildQuantityControl(item, cartProvider),
+          const SizedBox(width: 10),
+          Expanded(
+              child:
+                  Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            const Text('إجمالي الصنف',
+                style: TextStyle(color: _cartMuted, fontSize: 12)),
+            const SizedBox(height: 3),
+            Text(currency.formatPrice(part.price * item.quantity),
+                textAlign: TextAlign.end,
+                style: const TextStyle(
+                    color: _cartInk,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 17)),
+          ])),
+        ]),
+      ]),
     );
   }
 
-  Widget _buildCheckoutButtons(double finalTotal) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final isNarrow = constraints.maxWidth < 360;
-
-        if (isNarrow) {
-          return Column(
-            children: [
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  onPressed: () =>
-                      _proceedToOrder('الدفع عند الاستلام', finalTotal),
-                  icon: const Icon(Icons.delivery_dining),
-                  label: const Text('الدفع عند الاستلام'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.orange,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  onPressed: () =>
-                      _proceedToOrder('الدفع بالبطاقة', finalTotal),
-                  icon: const Icon(Icons.credit_card),
-                  label: const Text('الدفع بالبطاقة'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.green,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                  ),
-                ),
-              ),
-            ],
-          );
-        }
-
-        return Row(
-          children: [
-            Expanded(
-              child: ElevatedButton.icon(
-                onPressed: () =>
-                    _proceedToOrder('الدفع عند الاستلام', finalTotal),
-                icon: const Icon(Icons.delivery_dining),
-                label: const Text('الدفع عند الاستلام'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.orange,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                ),
-              ),
-            ),
-            const SizedBox(width: AppSpaces.md),
-            Expanded(
-              child: ElevatedButton.icon(
-                onPressed: () => _proceedToOrder('الدفع بالبطاقة', finalTotal),
-                icon: const Icon(Icons.credit_card),
-                label: const Text('الدفع بالبطاقة'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.green,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                ),
-              ),
-            ),
-          ],
+  Widget _buildCheckoutButtons(double finalTotal, {required bool enabled}) {
+    Widget button(
+        {required String method,
+        required IconData icon,
+        required bool primary}) {
+      final child = FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(icon, size: 20),
+          const SizedBox(width: 6),
+          Text(method,
+              style:
+                  const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+        ]),
+      );
+      final callback =
+          enabled ? () => _proceedToOrder(method, finalTotal) : null;
+      final shape =
+          RoundedRectangleBorder(borderRadius: BorderRadius.circular(13));
+      if (primary) {
+        return ElevatedButton(
+          onPressed: callback,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: _cartBlue,
+            foregroundColor: Colors.white,
+            minimumSize: const Size.fromHeight(48),
+            elevation: 0,
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 13),
+            shape: shape,
+          ),
+          child: child,
         );
-      },
+      }
+      return OutlinedButton(
+        onPressed: callback,
+        style: OutlinedButton.styleFrom(
+          foregroundColor: _cartBlue,
+          minimumSize: const Size.fromHeight(48),
+          side: const BorderSide(color: _cartBlue),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 13),
+          shape: shape,
+        ),
+        child: child,
+      );
+    }
+
+    return LayoutBuilder(builder: (_, constraints) {
+      final cash = button(
+          method: 'الدفع عند الاستلام',
+          icon: Icons.delivery_dining,
+          primary: true);
+      final card = button(
+          method: 'الدفع بالبطاقة',
+          icon: Icons.credit_card_rounded,
+          primary: false);
+      if (constraints.maxWidth < 280) {
+        return Column(children: [
+          SizedBox(width: double.infinity, child: cash),
+          const SizedBox(height: 8),
+          SizedBox(width: double.infinity, child: card),
+        ]);
+      }
+      return Row(children: [
+        Expanded(child: cash),
+        const SizedBox(width: 8),
+        Expanded(child: card),
+      ]);
+    });
+  }
+
+  Widget _summaryLine(String label, String value, {Color color = _cartMuted}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(children: [
+        Expanded(
+            child: Text(label,
+                style: const TextStyle(
+                    color: _cartMuted,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600))),
+        const SizedBox(width: 8),
+        Flexible(
+            child: Text(value,
+                textAlign: TextAlign.end,
+                style: TextStyle(
+                    color: color, fontSize: 14, fontWeight: FontWeight.w800))),
+      ]),
+    );
+  }
+
+  Widget _buildCheckoutSummary({
+    required CurrencyProvider currency,
+    required double total,
+    required double discountRate,
+    required double discountAmount,
+    required double finalTotal,
+    required bool enabled,
+  }) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(top: BorderSide(color: _cartBorder)),
+      ),
+      child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (discountRate > 0) ...[
+              _summaryLine('الإجمالي قبل الخصم', currency.formatPrice(total)),
+              _summaryLine(
+                  'الخصم (${(discountRate * 100).toStringAsFixed(0)}%)',
+                  '− ${currency.formatPrice(discountAmount)}',
+                  color: const Color(0xFF087F5B)),
+              const SizedBox(height: 6),
+              const Divider(height: 1, color: _cartBorder),
+              const SizedBox(height: 6),
+            ],
+            Row(children: [
+              const Expanded(
+                  child: Text('إجمالي القطع',
+                      style: TextStyle(
+                          color: _cartInk,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 15))),
+              const SizedBox(width: 10),
+              Flexible(
+                  child: Text(currency.formatPrice(finalTotal),
+                      textAlign: TextAlign.end,
+                      style: const TextStyle(
+                          color: _cartInk,
+                          fontWeight: FontWeight.w900,
+                          fontSize: 23))),
+            ]),
+            const SizedBox(height: 3),
+            const Text('تُحسب تكلفة التوصيل بعد تحديد موقع الطلب',
+                style: TextStyle(fontSize: 12, color: _cartMuted)),
+            if (currency.currency == 'SYP' &&
+                (!currency.hasRate || currency.usingCachedRate)) ...[
+              const SizedBox(height: 4),
+              Text(currency.rateSubtitle,
+                  style: const TextStyle(
+                      fontSize: 11,
+                      color: Color(0xFF92400E),
+                      fontWeight: FontWeight.w600)),
+            ],
+            const SizedBox(height: 10),
+            _buildCheckoutButtons(finalTotal, enabled: enabled),
+          ]),
+    );
+  }
+
+  Widget _emptyState(CartProvider cart) {
+    final failed = cart.error != null || cart.errorMessage != null;
+    return Padding(
+      padding: const EdgeInsets.all(24),
+      child: Center(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Container(
+          width: 90,
+          height: 90,
+          decoration:
+              const BoxDecoration(color: _cartSurface, shape: BoxShape.circle),
+          child: Icon(
+              failed ? Icons.cloud_off_outlined : Icons.shopping_cart_outlined,
+              color: _cartBlue,
+              size: 44),
+        ),
+        const SizedBox(height: 18),
+        Text(failed ? 'تعذّر تحميل السلة' : 'سلة مشترياتك فارغة',
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+                color: _cartInk, fontWeight: FontWeight.w900, fontSize: 20)),
+        const SizedBox(height: 7),
+        Text(
+            failed
+                ? 'تحقق من الاتصال بالإنترنت وحاول مرة أخرى'
+                : 'تصفح القطع المتوفرة وأضف ما تحتاجه إلى السلة',
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: _cartMuted, fontSize: 14)),
+        const SizedBox(height: 18),
+        ElevatedButton(
+          onPressed: failed
+              ? () => cart.fetchCartFromServer()
+              : () => Navigator.pop(context),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: _cartBlue,
+            foregroundColor: Colors.white,
+            elevation: 0,
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+          ),
+          child: Text(failed ? 'إعادة المحاولة' : 'متابعة التسوق'),
+        ),
+      ])),
     );
   }
 
@@ -632,221 +717,151 @@ class _CartPageState extends State<CartPage> {
 
     final String role = auth.role ?? '';
     final double discountRate = role == 'mechanic' ? 0.15 : 0.0;
-
     final double total = cart.cartItems.fold<double>(
       0.0,
       (sum, CartItem item) => sum + (item.part.price * item.quantity),
     );
-
     final double discountAmount = total * discountRate;
     final double finalTotal = total - discountAmount;
+    final itemCount =
+        cart.cartItems.fold<int>(0, (sum, item) => sum + item.quantity);
+    final hasItems = cart.cartItems.isNotEmpty;
+    final summaryInList = MediaQuery.sizeOf(context).height < 520 ||
+        MediaQuery.textScalerOf(context).scale(14) > 20;
+    final checkout = _buildCheckoutSummary(
+      currency: currency,
+      total: total,
+      discountRate: discountRate,
+      discountAmount: discountAmount,
+      finalTotal: finalTotal,
+      enabled: !cart.isLoading && _updatingItemIds.isEmpty,
+    );
 
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        body: GradientBackground(
+        backgroundColor: Colors.white,
+        appBar: AppBar(
+          title: const Text('سلة المشتريات',
+              style: TextStyle(
+                  color: _cartInk, fontWeight: FontWeight.w900, fontSize: 19)),
+          centerTitle: true,
+          backgroundColor: Colors.white,
+          foregroundColor: _cartInk,
+          elevation: 0,
+          systemOverlayStyle: SystemUiOverlayStyle.dark,
+          leading: IconButton(
+            tooltip: 'رجوع',
+            icon: const Icon(Icons.arrow_forward_rounded, color: _cartInk),
+            onPressed: () => Navigator.pop(context),
+          ),
+        ),
+        body: SafeArea(
+          top: false,
+          bottom: !hasItems || summaryInList,
           child: RefreshIndicator(
-            displacement: 140,
-            strokeWidth: 2.4,
+            color: _cartBlue,
             onRefresh: () => context.read<CartProvider>().fetchCartFromServer(),
             child: CustomScrollView(
-              physics: const BouncingScrollPhysics(),
+              physics: const BouncingScrollPhysics(
+                  parent: AlwaysScrollableScrollPhysics()),
               slivers: [
-                SliverAppBar(
-                  pinned: true,
-                  stretch: true,
-                  elevation: 0,
-                  backgroundColor: Colors.transparent,
-                  expandedHeight: 120,
-                  leading: IconButton(
-                    icon: const Icon(Icons.arrow_back, color: Colors.white),
-                    onPressed: () => Navigator.pop(context),
-                  ),
-                  title: const Text(
-                    'سلة المشتريات',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
+                if (cart.isLoading && !hasItems)
+                  const SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: Center(
+                          child: CircularProgressIndicator(color: _cartBlue)))
+                else if (!hasItems)
+                  SliverFillRemaining(
+                      hasScrollBody: false, child: _emptyState(cart))
+                else ...[
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                      child: Row(children: [
+                        const Expanded(
+                            child: Text('القطع في سلتك',
+                                style: TextStyle(
+                                    color: _cartInk,
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w900))),
+                        Text('$itemCount قطعة',
+                            style: const TextStyle(
+                                color: _cartMuted,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600)),
+                      ]),
                     ),
                   ),
-                ),
-                if (cart.isLoading && cart.cartItems.isEmpty)
-                  const SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: Center(child: CircularProgressIndicator()),
-                  )
-                else if (cart.cartItems.isEmpty)
-                  const SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: Center(child: Text('السلة فارغة 🛒')),
-                  )
-                else ...[
                   SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
                     sliver: SliverList(
                       delegate: SliverChildBuilderDelegate(
-                        (context, index) {
-                          final item = cart.cartItems[index];
-                          final cartProvider = context.read<CartProvider>();
-
-                          return _buildCartItemCard(
-                            context: context,
-                            item: item,
-                            cartProvider: cartProvider,
-                            currency: currency,
-                            index: index,
-                          );
-                        },
+                        (context, index) => _buildCartItemCard(
+                          context: context,
+                          item: cart.cartItems[index],
+                          cartProvider: cart,
+                          currency: currency,
+                        ),
                         childCount: cart.cartItems.length,
                       ),
                     ),
                   ),
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(18),
-                          boxShadow: const [
-                            BoxShadow(
-                              color: Colors.black12,
-                              blurRadius: 8,
-                              offset: Offset(0, 4),
-                            ),
-                          ],
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.all(AppSpaces.md),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Row(
-                                children: [
-                                  Text(
-                                    discountRate > 0
-                                        ? 'الإجمالي قبل الخصم:'
-                                        : 'الإجمالي:',
-                                    style: const TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                  const Spacer(),
-                                  Flexible(
-                                    child: Text(
-                                      currency.formatPrice(total),
-                                      textAlign: TextAlign.end,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontSize: 18,
-                                        fontWeight: FontWeight.w900,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              if (discountRate > 0) ...[
-                                const SizedBox(height: AppSpaces.xs),
-                                Row(
-                                  children: [
-                                    const Text(
-                                      'الخصم:',
-                                      style: TextStyle(
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                    const Spacer(),
-                                    Flexible(
-                                      child: Text(
-                                        currency.formatPrice(discountAmount),
-                                        textAlign: TextAlign.end,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          fontSize: 16,
-                                          fontWeight: FontWeight.w700,
-                                          color: Colors.red,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: AppSpaces.xs),
-                                Row(
-                                  children: [
-                                    const Text(
-                                      'المجموع بعد الخصم:',
-                                      style: TextStyle(
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                    const Spacer(),
-                                    Flexible(
-                                      child: Text(
-                                        currency.formatPrice(finalTotal),
-                                        textAlign: TextAlign.end,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          fontSize: 16,
-                                          fontWeight: FontWeight.w800,
-                                          color: Colors.green,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                              const SizedBox(height: AppSpaces.md),
-                              _buildCheckoutButtons(finalTotal),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
+                  if (summaryInList) SliverToBoxAdapter(child: checkout),
+                  const SliverToBoxAdapter(child: SizedBox(height: 12)),
                 ],
               ],
             ),
           ),
         ),
+        bottomNavigationBar: hasItems && !summaryInList
+            ? SafeArea(top: false, child: checkout)
+            : null,
       ),
     );
   }
 
-  void _confirmDelete(BuildContext context, CartProvider cart, int index) {
-    final item = cart.cartItems[index];
-
-    showDialog(
+  Future<void> _confirmDelete(
+      BuildContext context, CartProvider cart, CartItem item) async {
+    final id = item.id;
+    if (id == null || _updatingItemIds.contains(id)) return;
+    final confirm = await showDialog<bool>(
       context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('حذف القطعة'),
-        content: const Text('هل أنت متأكد من حذف هذه القطعة من السلة؟'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('إلغاء'),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              final scaffold = ScaffoldMessenger.of(context);
-
-              await cart.deleteCartItem(item.id!);
-
-              if (!mounted) return;
-
-              Navigator.of(context).pop();
-
-              scaffold.showSnackBar(
-                const SnackBar(content: Text('تم حذف القطعة من السلة 🗑️')),
-              );
-            },
-            child: const Text('حذف'),
-          ),
-        ],
+      builder: (dialogContext) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text('حذف القطعة'),
+          content: const Text('هل أنت متأكد من حذف هذه القطعة من السلة؟'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('إلغاء'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFB91C1C),
+                  foregroundColor: Colors.white),
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('حذف'),
+            ),
+          ],
+        ),
       ),
     );
+    if (!mounted || confirm != true || _updatingItemIds.contains(id)) return;
+    setState(() => _updatingItemIds.add(id));
+    try {
+      await cart.deleteCartItem(id);
+      if (!mounted) return;
+      final removed = !cart.cartItems.any((element) => element.id == id);
+      ScaffoldMessenger.of(this.context).showSnackBar(SnackBar(
+        content: Text(removed
+            ? 'تم حذف القطعة من السلة'
+            : 'تعذّر حذف القطعة. حاول مرة أخرى.'),
+      ));
+    } finally {
+      if (mounted) setState(() => _updatingItemIds.remove(id));
+    }
   }
 
   void _confirmOrderWithLocation(
