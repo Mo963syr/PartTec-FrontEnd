@@ -1,10 +1,11 @@
+import 'package:parttec/Widgets/cached_image.dart';
 import 'package:flutter/material.dart';
 import '../../theme/app_theme.dart';
 
 class OrderItemDetailsPage extends StatelessWidget {
   final Map<String, dynamic> item;
 
-  const OrderItemDetailsPage({Key? key, required this.item}) : super(key: key);
+  const OrderItemDetailsPage({super.key, required this.item});
 
   double _numToDouble(dynamic v) {
     if (v is num) return v.toDouble();
@@ -34,7 +35,7 @@ class OrderItemDetailsPage extends StatelessWidget {
           if (img.isNotEmpty)
             ClipRRect(
               borderRadius: BorderRadius.circular(12),
-              child: Image.network(
+              child: CachedImage.network(
                 img,
                 height: 220,
                 fit: BoxFit.cover,

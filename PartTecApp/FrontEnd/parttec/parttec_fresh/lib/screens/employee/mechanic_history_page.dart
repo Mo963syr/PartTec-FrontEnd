@@ -1,3 +1,4 @@
+import 'package:parttec/Widgets/cached_image.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
@@ -16,7 +17,7 @@ class _MechanicHistoryPageState extends State<MechanicHistoryPage> {
   String? errorMsg;
   List<Map<String, dynamic>> orders = [];
   String? _uid;
-  double _discountRate = 0.15;
+  final double _discountRate = 0.15;
 
   @override
   void initState() {
@@ -38,9 +39,10 @@ class _MechanicHistoryPageState extends State<MechanicHistoryPage> {
         });
         return;
       }
-      final base = AppSettings.serverurl;
+      const base = AppSettings.serverurl;
       final res1 = await http.get(Uri.parse('$base/order/viewuserorder/$_uid'));
-      final res2 = await http.get(Uri.parse('$base/order/viewuserspicificorder/$_uid'));
+      final res2 =
+          await http.get(Uri.parse('$base/order/viewuserspicificorder/$_uid'));
       final List<Map<String, dynamic>> list = [];
       if (res1.statusCode == 200 && res1.body.isNotEmpty) {
         list.addAll(_parse(res1.body, false));
@@ -48,7 +50,8 @@ class _MechanicHistoryPageState extends State<MechanicHistoryPage> {
       if (res2.statusCode == 200 && res2.body.isNotEmpty) {
         list.addAll(_parse(res2.body, true));
       }
-      final completed = list.where((o) => (o['status'] ?? '') == 'مكتمل').toList();
+      final completed =
+          list.where((o) => (o['status'] ?? '') == 'مكتمل').toList();
       setState(() {
         orders = completed;
         isLoading = false;
@@ -76,7 +79,7 @@ class _MechanicHistoryPageState extends State<MechanicHistoryPage> {
       }
     }
     return raw.whereType<Map>().map<Map<String, dynamic>>((o) {
-      final map = Map<String, dynamic>.from(o as Map);
+      final map = Map<String, dynamic>.from(o);
       if (specific) {
         return {
           'orderId': map['_id'] ?? '',
@@ -90,9 +93,11 @@ class _MechanicHistoryPageState extends State<MechanicHistoryPage> {
           ],
         };
       } else {
-        final src = (map['cartIds'] is List ? map['cartIds'] : map['items']) as List?;
-        final items = (src ?? []).whereType<Map>().map<Map<String, dynamic>>((it) {
-          final itm = Map<String, dynamic>.from(it as Map);
+        final src =
+            (map['cartIds'] is List ? map['cartIds'] : map['items']) as List?;
+        final items =
+            (src ?? []).whereType<Map>().map<Map<String, dynamic>>((it) {
+          final itm = Map<String, dynamic>.from(it);
           final part = (itm['partId'] ?? itm);
           String? name;
           String? image;
@@ -144,7 +149,9 @@ class _MechanicHistoryPageState extends State<MechanicHistoryPage> {
                           itemCount: orders.length,
                           itemBuilder: (_, index) {
                             final order = orders[index];
-                            final items = (order['items'] as List?)?.cast<Map<String, dynamic>>() ?? const [];
+                            final items = (order['items'] as List?)
+                                    ?.cast<Map<String, dynamic>>() ??
+                                const [];
                             double total = 0;
                             for (final it in items) {
                               final p = it['price'];
@@ -165,7 +172,9 @@ class _MechanicHistoryPageState extends State<MechanicHistoryPage> {
                                   children: [
                                     Text(
                                       'الطلب رقم: ${order['orderId']}',
-                                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                                      style: const TextStyle(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w700),
                                     ),
                                     const SizedBox(height: 8),
                                     Column(
@@ -174,31 +183,42 @@ class _MechanicHistoryPageState extends State<MechanicHistoryPage> {
                                           children: [
                                             it['image'] != null
                                                 ? ClipRRect(
-                                                    borderRadius: BorderRadius.circular(6),
-                                                    child: Image.network(
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                            6),
+                                                    child: CachedImage.network(
                                                       it['image'],
                                                       width: 50,
                                                       height: 50,
                                                       fit: BoxFit.cover,
-                                                      errorBuilder: (_, __, ___) => Container(
+                                                      errorBuilder:
+                                                          (_, __, ___) =>
+                                                              Container(
                                                         width: 50,
                                                         height: 50,
-                                                        color: Colors.grey.shade200,
-                                                        child: const Icon(Icons.broken_image),
+                                                        color: Colors
+                                                            .grey.shade200,
+                                                        child: const Icon(
+                                                            Icons.broken_image),
                                                       ),
                                                     ),
                                                   )
-                                                : const SizedBox(width: 50, height: 50),
+                                                : const SizedBox(
+                                                    width: 50, height: 50),
                                             const SizedBox(width: 10),
                                             Expanded(
                                               child: Text(
                                                 it['name'] ?? '',
-                                                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                                                style: const TextStyle(
+                                                    fontSize: 15,
+                                                    fontWeight:
+                                                        FontWeight.w600),
                                               ),
                                             ),
                                             Text(
                                               '\$${it['price']}',
-                                              style: const TextStyle(fontWeight: FontWeight.w700),
+                                              style: const TextStyle(
+                                                  fontWeight: FontWeight.w700),
                                             ),
                                           ],
                                         );
@@ -208,11 +228,13 @@ class _MechanicHistoryPageState extends State<MechanicHistoryPage> {
                                     Row(
                                       children: [
                                         const Text('الإجمالي قبل الخصم:',
-                                            style: TextStyle(fontWeight: FontWeight.w600)),
+                                            style: TextStyle(
+                                                fontWeight: FontWeight.w600)),
                                         const Spacer(),
                                         Text(
                                           '\$${total.toStringAsFixed(2)}',
-                                          style: const TextStyle(fontWeight: FontWeight.w700),
+                                          style: const TextStyle(
+                                              fontWeight: FontWeight.w700),
                                         ),
                                       ],
                                     ),
@@ -220,11 +242,14 @@ class _MechanicHistoryPageState extends State<MechanicHistoryPage> {
                                     Row(
                                       children: [
                                         const Text('الخصم:',
-                                            style: TextStyle(fontWeight: FontWeight.w600)),
+                                            style: TextStyle(
+                                                fontWeight: FontWeight.w600)),
                                         const Spacer(),
                                         Text(
                                           '-\$${discount.toStringAsFixed(2)}',
-                                          style: const TextStyle(color: Colors.red, fontWeight: FontWeight.w700),
+                                          style: const TextStyle(
+                                              color: Colors.red,
+                                              fontWeight: FontWeight.w700),
                                         ),
                                       ],
                                     ),
@@ -232,11 +257,14 @@ class _MechanicHistoryPageState extends State<MechanicHistoryPage> {
                                     Row(
                                       children: [
                                         const Text('المجموع بعد الخصم:',
-                                            style: TextStyle(fontWeight: FontWeight.w600)),
+                                            style: TextStyle(
+                                                fontWeight: FontWeight.w600)),
                                         const Spacer(),
                                         Text(
                                           '\$${finalTotal.toStringAsFixed(2)}',
-                                          style: const TextStyle(color: Colors.green, fontWeight: FontWeight.w800),
+                                          style: const TextStyle(
+                                              color: Colors.green,
+                                              fontWeight: FontWeight.w800),
                                         ),
                                       ],
                                     ),

@@ -9,7 +9,7 @@ import '../../providers/order_provider.dart';
 class LocationPickerPage extends StatefulWidget {
   final String userId;
 
-  const LocationPickerPage({required this.userId, Key? key}) : super(key: key);
+  const LocationPickerPage({required this.userId, super.key});
 
   @override
   _LocationPickerPageState createState() => _LocationPickerPageState();
@@ -19,7 +19,7 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
   LatLng? selectedLocation;
 
   final mapController = MapController();
-  final initialCenter = LatLng(33.5138, 36.2765);
+  const initialCenter = LatLng(33.5138, 36.2765);
 
   @override
   Widget build(BuildContext context) {
@@ -48,7 +48,7 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
               TileLayer(
                 urlTemplate:
                     'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
-                subdomains: ['a', 'b', 'c'],
+                subdomains: const ['a', 'b', 'c'],
               ),
               if (selectedLocation != null)
                 MarkerLayer(
@@ -57,7 +57,7 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
                       width: 80,
                       height: 80,
                       point: selectedLocation!,
-                      child: Icon(
+                      child: const Icon(
                         Icons.location_on,
                         // استخدم اللون الأساسي بدلاً من الأحمر
                         color: AppColors.primary,

@@ -6,7 +6,7 @@ import 'package:latlong2/latlong.dart';
 class LocationPickerSheet extends StatefulWidget {
   final LatLng initialLocation;
 
-  const LocationPickerSheet({
+  const LocationPickerSheet({super.key, 
     required this.initialLocation,
   });
   @override
@@ -119,15 +119,15 @@ class LocationPickerSheetState extends State<LocationPickerSheet> {
           ),
           child: Row(
             children: [
-              Expanded(
+              const Expanded(
                 child: Text(
                   'اضغط على الخريطة لتثبيت الدبوس، ثم اضغط حفظ',
-                  style: const TextStyle(fontWeight: FontWeight.w700),
+                  style: TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),
               if (_locating)
-                Row(
-                  children: const [
+                const Row(
+                  children: [
                     SizedBox(
                       width: 18,
                       height: 18,

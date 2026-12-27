@@ -57,9 +57,9 @@ class _SupplierDashboardState extends State<SupplierDashboard> {
         initialChildSize: 0.9,
         maxChildSize: 0.96,
         minChildSize: 0.6,
-        builder: (ctx, controller) => ClipRRect(
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-          child: const Material(
+        builder: (ctx, controller) => const ClipRRect(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          child: Material(
               color: Colors.white, child: _LocationPickerSheet()),
         ),
       ),
@@ -189,7 +189,7 @@ class _SupplierDashboardState extends State<SupplierDashboard> {
                               Navigator.push(
                                   context,
                                   MaterialPageRoute(
-                                      builder: (_) => PartsSectionPage()));
+                                      builder: (_) => const PartsSectionPage()));
                             },
                           ),
                           _buildCard(
@@ -200,7 +200,7 @@ class _SupplierDashboardState extends State<SupplierDashboard> {
                               Navigator.push(
                                   context,
                                   MaterialPageRoute(
-                                      builder: (_) => MyOrdersDashboard()));
+                                      builder: (_) => const MyOrdersDashboard()));
                             },
                           ),
                           _buildCard(
@@ -222,7 +222,7 @@ class _SupplierDashboardState extends State<SupplierDashboard> {
                               Navigator.push(
                                   context,
                                   MaterialPageRoute(
-                                      builder: (_) => AddedPartsPage()));
+                                      builder: (_) => const AddedPartsPage()));
                             },
                           ),
                           _buildCard(
@@ -233,7 +233,7 @@ class _SupplierDashboardState extends State<SupplierDashboard> {
                               Navigator.push(
                                 context,
                                 MaterialPageRoute(
-                                    builder: (_) => RecommendationOrdersPage(
+                                    builder: (_) => const RecommendationOrdersPage(
                                         roleOverride: 'user')),
                               );
                             },
@@ -269,7 +269,7 @@ class _SupplierDashboardState extends State<SupplierDashboard> {
                               Navigator.push(
                                 context,
                                 MaterialPageRoute(
-                                  builder: (_) => CartPage(),
+                                  builder: (_) => const CartPage(),
                                 ),
                               );
                             },
@@ -345,7 +345,7 @@ class _LocationPickerSheet extends StatefulWidget {
 
 class _LocationPickerSheetState extends State<_LocationPickerSheet> {
   final MapController _map = MapController();
-  LatLng _center = const LatLng(33.5138, 36.2765);
+  final LatLng _center = const LatLng(33.5138, 36.2765);
   LatLng? _picked;
 
   @override

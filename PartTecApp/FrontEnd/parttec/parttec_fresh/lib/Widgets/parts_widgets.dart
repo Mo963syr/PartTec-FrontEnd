@@ -1,3 +1,4 @@
+import 'package:parttec/Widgets/cached_image.dart';
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 import 'package:provider/provider.dart';
@@ -13,7 +14,7 @@ import '../utils/auth_guard.dart';
 class PartCard extends StatelessWidget {
   final Part part;
 
-  const PartCard({Key? key, required this.part}) : super(key: key);
+  const PartCard({super.key, required this.part});
 
   @override
   Widget build(BuildContext context) {
@@ -50,12 +51,12 @@ class PartCard extends StatelessWidget {
                     /// صورة القطعة
                     Expanded(
                       flex: 10,
-                      child: Image.network(
-                        (part.imageUrl != null && part.imageUrl.isNotEmpty)
+                      child: CachedImage.network(
+                        (part.imageUrl.isNotEmpty)
                             ? part.imageUrl
                             : AppImages.defaultPart,
                         fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => Image.network(
+                        errorBuilder: (_, __, ___) => const CachedImage.network(
                           AppImages.defaultPart,
                           fit: BoxFit.cover,
                         ),
@@ -173,7 +174,9 @@ class PartCard extends StatelessWidget {
                       ),
                       onPressed: () async {
                         if (!await AuthGuard.requireLogin(context,
-                            action: 'إضافة القطع إلى المفضلة')) return;
+                            action: 'إضافة القطع إلى المفضلة')) {
+                          return;
+                        }
                         await favProvider.toggleFavorite(part);
                         final nowFav = favProvider.isFavorite(part.id);
 
@@ -207,7 +210,9 @@ class PartCard extends StatelessWidget {
                       ),
                       onPressed: () async {
                         if (!await AuthGuard.requireLogin(context,
-                            action: 'إضافة القطعة إلى السلة')) return;
+                            action: 'إضافة القطعة إلى السلة')) {
+                          return;
+                        }
                         final success = await Provider.of<CartProvider>(
                           context,
                           listen: false,
@@ -239,7 +244,7 @@ class PartCard extends StatelessWidget {
 class PartsGrid extends StatelessWidget {
   final List<Part> parts;
 
-  const PartsGrid({Key? key, required this.parts}) : super(key: key);
+  const PartsGrid({super.key, required this.parts});
 
   @override
   Widget build(BuildContext context) {
@@ -264,7 +269,7 @@ class PartsGrid extends StatelessWidget {
 class CategoryTabView extends StatelessWidget {
   final String category;
 
-  const CategoryTabView({Key? key, required this.category}) : super(key: key);
+  const CategoryTabView({super.key, required this.category});
 
   @override
   Widget build(BuildContext context) {

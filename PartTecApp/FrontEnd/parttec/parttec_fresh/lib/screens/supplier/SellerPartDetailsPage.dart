@@ -1,3 +1,4 @@
+import 'package:parttec/Widgets/cached_image.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
@@ -93,9 +94,8 @@ class _SellerPartDetailsPageState extends State<SellerPartDetailsPage> {
     if (dotIdx != -1 && dotIdx < cleaned.length - 1) {
       final ext = cleaned.substring(dotIdx + 1).toLowerCase();
       if (allowed.contains(ext)) {
-        final base = cleaned
-            .substring(0, dotIdx)
-            .replaceAll(RegExp(r'[^\w-]'), '_');
+        final base =
+            cleaned.substring(0, dotIdx).replaceAll(RegExp(r'[^\w-]'), '_');
         return '${base.isEmpty ? 'part_img_$index' : base}.$ext';
       }
     }
@@ -152,7 +152,7 @@ class _SellerPartDetailsPageState extends State<SellerPartDetailsPage> {
                     itemCount: _galleryUrls.length,
                     onPageChanged: (newIdx) => setDlg(() => idx = newIdx),
                     itemBuilder: (_, i) => InteractiveViewer(
-                      child: Image.network(
+                      child: CachedImage.network(
                         _galleryUrls[i],
                         fit: BoxFit.contain,
                         errorBuilder: (_, __, ___) => const Center(
@@ -297,7 +297,8 @@ class _SellerPartDetailsPageState extends State<SellerPartDetailsPage> {
                                     OutlinedButton.icon(
                                       onPressed:
                                           saving ? null : pickMultipleImages,
-                                      icon: const Icon(Icons.add_photo_alternate),
+                                      icon:
+                                          const Icon(Icons.add_photo_alternate),
                                       label: Text(
                                         newPickedImages.isEmpty
                                             ? 'اختيار صور جديدة للقطعة'
@@ -349,7 +350,8 @@ class _SellerPartDetailsPageState extends State<SellerPartDetailsPage> {
                                                         shape: BoxShape.circle,
                                                       ),
                                                       padding:
-                                                          const EdgeInsets.all(3),
+                                                          const EdgeInsets.all(
+                                                              3),
                                                       child: const Icon(
                                                         Icons.close,
                                                         size: 14,
@@ -381,7 +383,7 @@ class _SellerPartDetailsPageState extends State<SellerPartDetailsPage> {
                                           itemBuilder: (_, idx) => ClipRRect(
                                             borderRadius:
                                                 BorderRadius.circular(10),
-                                            child: Image.network(
+                                            child: CachedImage.network(
                                               _galleryUrls[idx],
                                               width: 96,
                                               height: 96,
@@ -598,10 +600,12 @@ class _SellerPartDetailsPageState extends State<SellerPartDetailsPage> {
                                       final request =
                                           http.MultipartRequest('PUT', uri);
 
-                                      request.fields['name'] = nameC.text.trim();
+                                      request.fields['name'] =
+                                          nameC.text.trim();
                                       request.fields['model'] =
                                           modelC.text.trim();
-                                      request.fields['year'] = yearC.text.trim();
+                                      request.fields['year'] =
+                                          yearC.text.trim();
                                       request.fields['status'] =
                                           statusC.text.trim();
                                       request.fields['count'] =
@@ -619,15 +623,16 @@ class _SellerPartDetailsPageState extends State<SellerPartDetailsPage> {
                                             'images',
                                             item.bytes,
                                             filename: item.filename,
-                                            contentType:
-                                                _resolveMediaType(item.filename),
+                                            contentType: _resolveMediaType(
+                                                item.filename),
                                           ),
                                         );
                                       }
 
                                       final streamedResponse =
                                           await request.send();
-                                      final res = await http.Response.fromStream(
+                                      final res =
+                                          await http.Response.fromStream(
                                         streamedResponse,
                                       );
 
@@ -729,7 +734,7 @@ class _SellerPartDetailsPageState extends State<SellerPartDetailsPage> {
                       setState(() => _activeImageIndex = idx),
                   itemBuilder: (_, idx) => GestureDetector(
                     onTap: () => _openFullScreenGallery(idx),
-                    child: Image.network(
+                    child: CachedImage.network(
                       _galleryUrls[idx],
                       fit: BoxFit.contain,
                       errorBuilder: (_, __, ___) => Container(
@@ -800,7 +805,7 @@ class _SellerPartDetailsPageState extends State<SellerPartDetailsPage> {
                       ),
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(6),
-                        child: Image.network(
+                        child: CachedImage.network(
                           _galleryUrls[idx],
                           width: 60,
                           height: 60,

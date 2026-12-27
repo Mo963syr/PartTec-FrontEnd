@@ -12,7 +12,7 @@ class CarProvider with ChangeNotifier {
   List<String> get models => _models;
   List<Map<String, dynamic>> get cars => _cars;
 
-  bool _isLoading = false;
+  final bool _isLoading = false;
   bool _isLoadingBrands = false;
   bool _isLoadingModels = false;
   bool _isSubmitting = false;

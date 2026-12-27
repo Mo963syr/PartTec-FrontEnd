@@ -56,7 +56,7 @@ class _CarsSliderState extends State<CarsSlider> {
                     BoxShadow(
                         color: Colors.black.withOpacity(0.12),
                         blurRadius: 18,
-                        offset: Offset(0, 10))
+                        offset: const Offset(0, 10))
                   ],
                 ),
                 child: Padding(

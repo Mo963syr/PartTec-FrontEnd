@@ -6,7 +6,7 @@ class FloatingSearchBar extends StatelessWidget {
   final VoidCallback? onClear;
   final ValueChanged<String>? onChanged; // جديد
 
-  const FloatingSearchBar({
+  const FloatingSearchBar({super.key, 
     required this.controller,
     required this.onSearch,
     this.onClear,

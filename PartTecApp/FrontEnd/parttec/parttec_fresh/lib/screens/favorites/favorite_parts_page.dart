@@ -6,7 +6,7 @@ import 'package:parttec/widgets/parts_widgets.dart' as pw;
 import '../../widgets/parts_widgets.dart';
 
 class FavoritePartsPage extends StatefulWidget {
-  const FavoritePartsPage({Key? key}) : super(key: key);
+  const FavoritePartsPage({super.key});
 
   @override
   State<FavoritePartsPage> createState() => _FavoritePartsPageState();

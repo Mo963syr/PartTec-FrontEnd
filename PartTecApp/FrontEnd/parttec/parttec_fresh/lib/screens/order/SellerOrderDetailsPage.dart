@@ -1,3 +1,4 @@
+import 'package:parttec/Widgets/cached_image.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -13,10 +14,10 @@ class SellerOrderDetailsPage extends StatefulWidget {
   final List<Map<String, dynamic>> orders;
 
   const SellerOrderDetailsPage({
-    Key? key,
+    super.key,
     required this.customerName,
     required this.orders,
-  }) : super(key: key);
+  });
 
   @override
   State<SellerOrderDetailsPage> createState() => _SellerOrderDetailsPageState();
@@ -135,7 +136,7 @@ class _SellerOrderDetailsPageState extends State<SellerOrderDetailsPage> {
       child: ClipOval(
         child: imageUrl.isEmpty
             ? const Icon(Icons.person, size: size, color: Colors.grey)
-            : Image.network(
+            : CachedImage.network(
                 imageUrl,
                 width: size,
                 height: size,
@@ -332,7 +333,7 @@ class _SellerOrderDetailsPageState extends State<SellerOrderDetailsPage> {
                                       borderRadius: BorderRadius.circular(10),
                                       child: ClipRRect(
                                         borderRadius: BorderRadius.circular(10),
-                                        child: Image.network(
+                                        child: CachedImage.network(
                                           images[index],
                                           width: 130,
                                           height: 110,
@@ -363,7 +364,7 @@ class _SellerOrderDetailsPageState extends State<SellerOrderDetailsPage> {
                                       color: Colors.grey),
                                 ),
                               const SizedBox(height: 12),
-                              Text(
+                              const Text(
                                 'تفاصيل القطعة',
                                 style: TextStyle(
                                   fontWeight: FontWeight.bold,
@@ -573,7 +574,7 @@ class _PartImagePreviewState extends State<_PartImagePreview> {
               minScale: 0.7,
               maxScale: 5,
               child: Center(
-                child: Image.network(
+                child: CachedImage.network(
                   widget.images[index],
                   fit: BoxFit.contain,
                   errorBuilder: (_, __, ___) => const Icon(

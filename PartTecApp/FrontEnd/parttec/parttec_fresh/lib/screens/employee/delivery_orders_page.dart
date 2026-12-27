@@ -6,7 +6,7 @@ import '../../providers/delivery_orders_provider.dart';
 import 'DeliveryMapPage.dart';
 
 class DeliveryOrdersPage extends StatefulWidget {
-  const DeliveryOrdersPage({Key? key}) : super(key: key);
+  const DeliveryOrdersPage({super.key});
 
   @override
   State<DeliveryOrdersPage> createState() => _DeliveryOrdersPageState();
@@ -171,7 +171,7 @@ class _DeliveryOrdersPageState extends State<DeliveryOrdersPage>
                           itemCount: filtered.length,
                           itemBuilder: (context, index) {
                             final order =
-                                filtered[index] as Map<String, dynamic>;
+                                filtered[index];
                             final orderNumber = index + 1;
                             return _buildOrderCard(
                                 context, order, provider, tab, orderNumber);

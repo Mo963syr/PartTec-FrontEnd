@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import '../../theme/app_theme.dart';
 
 class GradientBackground extends StatelessWidget {
-  const GradientBackground();
+  const GradientBackground({super.key});
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: BoxDecoration(
+      decoration: const BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -15,7 +15,7 @@ class GradientBackground extends StatelessWidget {
             AppColors.bgGradientB,
             AppColors.bgGradientC,
           ],
-          stops: const [0.0, 0.45, 1.0],
+          stops: [0.0, 0.45, 1.0],
         ),
       ),
     );

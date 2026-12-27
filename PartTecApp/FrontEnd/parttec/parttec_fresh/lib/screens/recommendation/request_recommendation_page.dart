@@ -1,6 +1,9 @@
-import 'dart:io';
+import 'dart:async';
 
 import 'package:dropdown_search/dropdown_search.dart';
+import 'package:desktop_drop/desktop_drop.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -10,7 +13,9 @@ import '../../constants/car_data.dart';
 import '../../providers/car_provider.dart';
 import '../../providers/home_provider.dart';
 import '../../providers/order_provider.dart';
+import '../../services/form_draft_store.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/session_store.dart';
 
 class RequestRecommendationPage extends StatefulWidget {
   const RequestRecommendationPage({super.key});
@@ -20,35 +25,70 @@ class RequestRecommendationPage extends StatefulWidget {
       _RequestRecommendationPageState();
 }
 
-class _RequestRecommendationPageState extends State<RequestRecommendationPage> {
+class _RequestRecommendationPageState extends State<RequestRecommendationPage>
+    with WidgetsBindingObserver {
   final _formKey = GlobalKey<FormState>();
   final TextEditingController _vinController = TextEditingController();
+  final TextEditingController _nameController = TextEditingController();
+  final TextEditingController _noteController = TextEditingController();
 
   String? name;
   String? note;
 
-  File? _pickedImage;
+  Uint8List? _pickedImageBytes;
+  String? _pickedImageName;
+  bool _isDraggingImage = false;
 
   bool _useSavedCar = true;
   Map<String, dynamic>? _selectedSavedCar;
+  Map<String, dynamic>? _savedCarDraft;
 
   String? selectedBrandCode;
   String? selectedBrandName;
   String? selectedModel;
   String? year;
   String? serialNumber;
+  String? _draftKey;
+  Timer? _draftSaveTimer;
+  bool _draftReady = false;
+  bool _draftImageDirty = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final carProvider = context.read<CarProvider>();
+      final homeProvider = context.read<HomeProvider>();
+      var failedToLoadReferenceData = false;
       try {
-        await context.read<CarProvider>().fetchBrands();
-        await context.read<HomeProvider>().fetchUserCars();
-      } catch (e) {
+        await _restoreDraft();
+      } catch (_) {
         if (!mounted) return;
         _showAppSnackBar(
-          'تعذر تحميل بيانات السيارات',
+          'تعذر استعادة مسودة الطلب',
+          isError: true,
+        );
+      }
+      if (!mounted) return;
+      try {
+        await carProvider.fetchBrands();
+        if (mounted && !_useSavedCar && selectedBrandCode != null) {
+          await carProvider.fetchModels(selectedBrandCode!);
+        }
+      } catch (_) {
+        failedToLoadReferenceData = true;
+      }
+      if (!mounted) return;
+      try {
+        await homeProvider.fetchUserCars();
+        if (mounted) _restoreSavedCarSelection();
+      } catch (_) {
+        failedToLoadReferenceData = true;
+      }
+      if (failedToLoadReferenceData && mounted) {
+        _showAppSnackBar(
+          'تعذر تحميل بعض بيانات السيارات؛ بقيت المسودة محفوظة',
           isError: true,
         );
       }
@@ -57,8 +97,121 @@ class _RequestRecommendationPageState extends State<RequestRecommendationPage> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _draftSaveTimer?.cancel();
+    if (_draftReady) unawaited(_saveDraft());
     _vinController.dispose();
+    _nameController.dispose();
+    _noteController.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed && _draftReady) {
+      _draftSaveTimer?.cancel();
+      unawaited(_saveDraft());
+    }
+  }
+
+  Future<void> _restoreDraft() async {
+    final userId = await SessionStore.userId();
+    _draftKey = 'recommendation_order_${userId ?? 'anonymous'}';
+    final values = await FormDraftStore.loadFields(_draftKey!);
+    final images = await FormDraftStore.loadImages(_draftKey!);
+    if (!mounted) return;
+
+    final savedCarData = values['savedCar'];
+    _savedCarDraft =
+        savedCarData is Map ? Map<String, dynamic>.from(savedCarData) : null;
+
+    setState(() {
+      _useSavedCar = values['useSavedCar'] as bool? ?? true;
+      _selectedSavedCar = null;
+      selectedBrandCode = values['brandCode'] as String?;
+      selectedBrandName = values['brandName'] as String?;
+      selectedModel = values['model'] as String?;
+      year = values['year'] as String?;
+      _vinController.text = values['vin'] as String? ?? '';
+      serialNumber = _vinController.text.isEmpty ? null : _vinController.text;
+      _nameController.text = values['name'] as String? ?? '';
+      _noteController.text = values['note'] as String? ?? '';
+      name = _nameController.text;
+      note = _noteController.text;
+      _pickedImageBytes = images.isEmpty ? null : images.first.bytes;
+      _pickedImageName = images.isEmpty ? null : images.first.name;
+      _draftReady = true;
+      _draftImageDirty = false;
+    });
+
+    _vinController.addListener(_scheduleDraftSave);
+    _nameController.addListener(_scheduleDraftSave);
+    _noteController.addListener(_scheduleDraftSave);
+  }
+
+  void _restoreSavedCarSelection() {
+    final saved = _savedCarDraft;
+    if (saved == null) return;
+    for (final car in context.read<HomeProvider>().userCars) {
+      if (car is Map &&
+          car['manufacturer']?.toString() ==
+              saved['manufacturer']?.toString() &&
+          car['model']?.toString() == saved['model']?.toString() &&
+          car['year']?.toString() == saved['year']?.toString()) {
+        setState(() {
+          _selectedSavedCar = Map<String, dynamic>.from(car);
+          _useSavedCar = true;
+        });
+        return;
+      }
+    }
+    setState(() => _useSavedCar = false);
+  }
+
+  void _scheduleDraftSave() {
+    if (!_draftReady || _draftKey == null) return;
+    _draftSaveTimer?.cancel();
+    _draftSaveTimer = Timer(const Duration(milliseconds: 350), _saveDraft);
+  }
+
+  Future<void> _saveDraft() async {
+    final key = _draftKey;
+    if (!_draftReady || key == null) return;
+    try {
+      await FormDraftStore.saveFields(key, {
+        'name': _nameController.text,
+        'note': _noteController.text,
+        'useSavedCar': _useSavedCar,
+        'savedCar': (_selectedSavedCar ?? _savedCarDraft) == null
+            ? null
+            : {
+                'manufacturer':
+                    (_selectedSavedCar ?? _savedCarDraft)!['manufacturer'],
+                'model': (_selectedSavedCar ?? _savedCarDraft)!['model'],
+                'year': (_selectedSavedCar ?? _savedCarDraft)!['year'],
+              },
+        'brandCode': selectedBrandCode,
+        'brandName': selectedBrandName,
+        'model': selectedModel,
+        'year': year,
+        'vin': _vinController.text,
+      });
+      if (_draftImageDirty) {
+        final imageBytes = _pickedImageBytes == null
+            ? <Uint8List>[]
+            : <Uint8List>[_pickedImageBytes!];
+        await FormDraftStore.saveImages(
+          key,
+          imageBytes,
+          _pickedImageBytes == null
+              ? const []
+              : [_pickedImageName ?? 'request_image.jpg'],
+        );
+        _draftImageDirty = false;
+      }
+    } catch (_) {
+      // Draft persistence must not interrupt editing or submission.
+    }
   }
 
   void _showAppSnackBar(String message, {bool isError = false}) {
@@ -90,13 +243,51 @@ class _RequestRecommendationPageState extends State<RequestRecommendationPage> {
 
   Future<void> _pickImage() async {
     try {
+      if (kIsWeb) {
+        final file = await FilePicker.pickFile(
+          type: FileType.custom,
+          allowedExtensions: const ['jpg', 'jpeg', 'png', 'webp', 'gif'],
+        );
+        if (file == null) return;
+
+        final bytes = await file.readAsBytes();
+        if (bytes.isEmpty) {
+          _showAppSnackBar('تعذر قراءة الصورة المحددة', isError: true);
+          return;
+        }
+
+        final name = _resolveDroppedImageName(file.name, null);
+        if (name == null) {
+          _showAppSnackBar(
+            'اختر صورة بصيغة JPG أو PNG أو WEBP',
+            isError: true,
+          );
+          return;
+        }
+
+        setState(() {
+          _pickedImageBytes = bytes;
+          _pickedImageName = name;
+        });
+        _draftImageDirty = true;
+        _scheduleDraftSave();
+        return;
+      }
+
       final picker = ImagePicker();
       final f = await picker.pickImage(source: ImageSource.gallery);
 
       if (f != null) {
-        setState(() => _pickedImage = File(f.path));
+        final bytes = await f.readAsBytes();
+        if (bytes.isEmpty) return;
+        setState(() {
+          _pickedImageBytes = bytes;
+          _pickedImageName = f.name;
+        });
+        _draftImageDirty = true;
+        _scheduleDraftSave();
       }
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
       _showAppSnackBar(
         'تعذر اختيار الصورة',
@@ -105,14 +296,70 @@ class _RequestRecommendationPageState extends State<RequestRecommendationPage> {
     }
   }
 
+  String? _resolveDroppedImageName(String name, String? mimeType) {
+    final trimmedName = name.trim();
+    final extension = trimmedName.contains('.')
+        ? trimmedName.split('.').last.toLowerCase()
+        : '';
+    if (const {'jpg', 'jpeg', 'png', 'webp', 'gif'}.contains(extension)) {
+      return trimmedName;
+    }
+
+    final mimeExtension = switch (mimeType?.toLowerCase()) {
+      'image/jpeg' => 'jpg',
+      'image/png' => 'png',
+      'image/webp' => 'webp',
+      'image/gif' => 'gif',
+      _ => null,
+    };
+    if (mimeExtension == null) return null;
+    final baseName = trimmedName.isEmpty ? 'request_image' : trimmedName;
+    return '$baseName.$mimeExtension';
+  }
+
+  Future<void> _handleDroppedImages(List<dynamic> files) async {
+    for (final file in files) {
+      final name = _resolveDroppedImageName(
+        file.name?.toString() ?? '',
+        file.mimeType?.toString(),
+      );
+      if (name == null) continue;
+
+      try {
+        final bytes = await file.readAsBytes() as Uint8List;
+        if (bytes.isEmpty || !mounted) continue;
+        setState(() {
+          _pickedImageBytes = bytes;
+          _pickedImageName = name;
+          _isDraggingImage = false;
+        });
+        _draftImageDirty = true;
+        _scheduleDraftSave();
+        return;
+      } catch (_) {
+        if (!mounted) return;
+        _showAppSnackBar(
+          'تعذرت قراءة الصورة المسقطة؛ جرّب اختيارها من المعرض',
+          isError: true,
+        );
+        return;
+      }
+    }
+
+    if (mounted) {
+      setState(() => _isDraggingImage = false);
+      _showAppSnackBar('اختر صورة بصيغة JPG أو PNG أو WEBP', isError: true);
+    }
+  }
+
   String _normalize(dynamic value) {
     return (value ?? '').toString().trim().toLowerCase();
   }
 
   String? _resolveBrandCode(
-      CarProvider carProvider,
-      String? manufacturer,
-      ) {
+    CarProvider carProvider,
+    String? manufacturer,
+  ) {
     if (manufacturer == null || manufacturer.trim().isEmpty) return null;
 
     final target = _normalize(manufacturer);
@@ -225,6 +472,7 @@ class _RequestRecommendationPageState extends State<RequestRecommendationPage> {
                   selectedModel = null;
                   year = null;
                 });
+                _scheduleDraftSave();
               },
             ),
           ),
@@ -238,12 +486,14 @@ class _RequestRecommendationPageState extends State<RequestRecommendationPage> {
                 setState(() {
                   _useSavedCar = false;
                   _selectedSavedCar = null;
+                  _savedCarDraft = null;
                   selectedBrandCode = null;
                   selectedBrandName = null;
                   selectedModel = null;
                   year = null;
                   _setVin(null);
                 });
+                _scheduleDraftSave();
               },
             ),
           ),
@@ -416,12 +666,16 @@ class _RequestRecommendationPageState extends State<RequestRecommendationPage> {
       onChanged: (v) {
         serialNumber = v.toUpperCase().trim();
         setState(() {});
+        _scheduleDraftSave();
       },
     );
   }
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
+    _draftSaveTimer?.cancel();
+    await _saveDraft();
+    if (!mounted) return;
 
     final homeProvider = context.read<HomeProvider>();
     final carProvider = context.read<CarProvider>();
@@ -479,13 +733,17 @@ class _RequestRecommendationPageState extends State<RequestRecommendationPage> {
         carModel: selectedModel!,
         carYear: year!,
         notes: (note ?? '').trim().isEmpty ? null : note!.trim(),
-        image: _pickedImage,
+        imageBytes: _pickedImageBytes,
+        imageName: _pickedImageName,
         serialNumber: vin,
       );
 
       if (!mounted) return;
 
       if (ok) {
+        await FormDraftStore.clear(_draftKey!);
+        if (!mounted) return;
+        _draftReady = false;
         _showAppSnackBar(
           'تم إرسال الطلب${orderProvider.lastOrderId != null ? " (#${orderProvider.lastOrderId})" : ""}',
         );
@@ -521,10 +779,10 @@ class _RequestRecommendationPageState extends State<RequestRecommendationPage> {
     final selectedBrandItem = selectedBrandCode == null
         ? null
         : (carProvider.brands.any((e) => e['code'] == selectedBrandCode)
-        ? carProvider.brands.firstWhere(
-          (e) => e['code'] == selectedBrandCode,
-    )
-        : null);
+            ? carProvider.brands.firstWhere(
+                (e) => e['code'] == selectedBrandCode,
+              )
+            : null);
 
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -534,151 +792,52 @@ class _RequestRecommendationPageState extends State<RequestRecommendationPage> {
           centerTitle: true,
           elevation: 1,
         ),
-        body: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              children: [
-                _card(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _sectionTitle("معلومات القطعة"),
-                      TextFormField(
-                        decoration: _inputDecoration(
-                          label: 'اسم القطعة',
-                          icon: Icons.build,
+        body: AbsorbPointer(
+          absorbing: !_draftReady || isSubmitting,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: Form(
+              key: _formKey,
+              child: Column(
+                children: [
+                  _card(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _sectionTitle("معلومات القطعة"),
+                        TextFormField(
+                          controller: _nameController,
+                          decoration: _inputDecoration(
+                            label: 'اسم القطعة',
+                            icon: Icons.build,
+                          ),
+                          onChanged: (v) => name = v,
                         ),
-                        onSaved: (v) => name = v,
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(height: 16),
-                _card(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _sectionTitle("بيانات السيارة"),
-                      _modeSelector(hasSavedCars),
-                      if (hasSavedCars) const SizedBox(height: 16),
-
-                      if (useSavedCar) ...[
-                        DropdownSearch<Map<String, dynamic>>(
-                          items: savedCars,
-                          selectedItem: _selectedSavedCar,
-                          itemAsString: (item) {
-                            final manufacturer =
-                                item['manufacturer']?.toString() ?? '';
-                            final model = item['model']?.toString() ?? '';
-                            final carYear = item['year']?.toString() ?? '';
-                            return '$manufacturer $model - $carYear';
-                          },
-                          dropdownDecoratorProps: DropDownDecoratorProps(
-                            dropdownSearchDecoration: _inputDecoration(
-                              label: 'اختر سيارة محفوظة',
-                              icon: Icons.directions_car,
-                            ),
-                          ),
-                          popupProps: const PopupProps.menu(
-                            showSearchBox: true,
-                            searchFieldProps: TextFieldProps(
-                              decoration: InputDecoration(
-                                hintText: 'ابحث ضمن سياراتك...',
-                                border: OutlineInputBorder(),
-                              ),
-                            ),
-                          ),
-                          validator: (v) =>
-                          useSavedCar && v == null ? 'مطلوب اختيار سيارة' : null,
-                          onChanged: (value) {
-                            final vin =
-                            (value?['serialNumber'] ?? value?['vin'] ?? '')
-                                .toString();
-
-                            final manufacturer =
-                            value?['manufacturer']?.toString();
-                            final resolvedCode =
-                            _resolveBrandCode(carProvider, manufacturer);
-
-                            setState(() {
-                              _selectedSavedCar = value;
-                              selectedBrandCode = resolvedCode;
-                              selectedBrandName = manufacturer;
-                              selectedModel = value?['model']?.toString();
-                              year = value?['year']?.toString();
-                            });
-
-                            _setVin(vin);
-                          },
-                        ),
-                        _selectedCarPreview(),
-                        const SizedBox(height: 16),
-                        _vinField(),
-                      ] else ...[
-                        DropdownSearch<Map<String, dynamic>>(
-                          items: carProvider.brands,
-                          itemAsString: (item) =>
-                          item['name']?.toString() ?? '',
-                          selectedItem: selectedBrandItem,
-                          dropdownDecoratorProps: DropDownDecoratorProps(
-                            dropdownSearchDecoration: _inputDecoration(
-                              label: 'الشركة المصنعة',
-                              icon: Icons.car_rental,
-                            ),
-                          ),
-                          popupProps: const PopupProps.menu(
-                            showSearchBox: true,
-                            searchFieldProps: TextFieldProps(
-                              decoration: InputDecoration(
-                                hintText: 'ابحث عن الشركة...',
-                                border: OutlineInputBorder(),
-                              ),
-                            ),
-                          ),
-                          validator: (v) =>
-                          !useSavedCar && v == null ? 'مطلوب اختيار الشركة' : null,
-                          onChanged: (value) async {
-                            final code = value?['code']?.toString();
-                            final brandName = value?['name']?.toString();
-
-                            setState(() {
-                              selectedBrandCode = code;
-                              selectedBrandName = brandName;
-                              selectedModel = null;
-                              year = null;
-                            });
-                            _setVin(null);
-
-                            if (code == null || code.isEmpty) return;
-
-                            try {
-                              await context.read<CarProvider>().fetchModels(code);
-                            } catch (e) {
-                              if (!mounted) return;
-                              _showAppSnackBar(
-                                'تعذر تحميل الموديلات',
-                                isError: true,
-                              );
-                            }
-                          },
-                        ),
-                        const SizedBox(height: 16),
-                        if (selectedBrandCode != null)
-                          carProvider.isLoadingModels
-                              ? const Center(
-                            child: Padding(
-                              padding: EdgeInsets.all(12),
-                              child: CircularProgressIndicator(),
-                            ),
-                          )
-                              : DropdownSearch<String>(
-                            items: carProvider.models,
-                            selectedItem: selectedModel,
+                  const SizedBox(height: 16),
+                  _card(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _sectionTitle("بيانات السيارة"),
+                        _modeSelector(hasSavedCars),
+                        if (hasSavedCars) const SizedBox(height: 16),
+                        if (useSavedCar) ...[
+                          DropdownSearch<Map<String, dynamic>>(
+                            items: savedCars,
+                            selectedItem: _selectedSavedCar,
+                            itemAsString: (item) {
+                              final manufacturer =
+                                  item['manufacturer']?.toString() ?? '';
+                              final model = item['model']?.toString() ?? '';
+                              final carYear = item['year']?.toString() ?? '';
+                              return '$manufacturer $model - $carYear';
+                            },
                             dropdownDecoratorProps: DropDownDecoratorProps(
                               dropdownSearchDecoration: _inputDecoration(
-                                label: 'موديل السيارة',
+                                label: 'اختر سيارة محفوظة',
                                 icon: Icons.directions_car,
                               ),
                             ),
@@ -686,128 +845,279 @@ class _RequestRecommendationPageState extends State<RequestRecommendationPage> {
                               showSearchBox: true,
                               searchFieldProps: TextFieldProps(
                                 decoration: InputDecoration(
-                                  hintText: 'ابحث عن الموديل...',
+                                  hintText: 'ابحث ضمن سياراتك...',
                                   border: OutlineInputBorder(),
                                 ),
                               ),
                             ),
-                            onChanged: (value) {
-                              setState(() => selectedModel = value);
-                            },
-                            validator: (v) => !useSavedCar &&
-                                (v == null || v.isEmpty)
-                                ? 'مطلوب اختيار الموديل'
+                            validator: (v) => useSavedCar && v == null
+                                ? 'مطلوب اختيار سيارة'
                                 : null,
+                            onChanged: (value) {
+                              final vin = (value?['serialNumber'] ??
+                                      value?['vin'] ??
+                                      '')
+                                  .toString();
+
+                              final manufacturer =
+                                  value?['manufacturer']?.toString();
+                              final resolvedCode =
+                                  _resolveBrandCode(carProvider, manufacturer);
+
+                              setState(() {
+                                _selectedSavedCar = value;
+                                _savedCarDraft = value == null
+                                    ? null
+                                    : Map<String, dynamic>.from(value);
+                                selectedBrandCode = resolvedCode;
+                                selectedBrandName = manufacturer;
+                                selectedModel = value?['model']?.toString();
+                                year = value?['year']?.toString();
+                              });
+
+                              _setVin(vin);
+                              _scheduleDraftSave();
+                            },
                           ),
-                        if (!carProvider.isLoadingModels &&
-                            selectedBrandCode != null &&
-                            carProvider.models.isEmpty)
-                          const Padding(
-                            padding: EdgeInsets.only(top: 8),
-                            child: Text(
-                              'لا توجد موديلات متاحة',
-                              style: TextStyle(color: Colors.redAccent),
-                            ),
-                          ),
-                        const SizedBox(height: 16),
-                        DropdownButtonFormField<String>(
-                          decoration: _inputDecoration(
-                            label: 'سنة الصنع',
-                            icon: Icons.calendar_month,
-                          ),
-                          items: CarData.years
-                              .map(
-                                (y) => DropdownMenuItem<String>(
-                              value: y,
-                              child: Text(y),
-                            ),
-                          )
-                              .toList(),
-                          value: year,
-                          onChanged: (v) => setState(() => year = v),
-                          validator: (v) =>
-                          !useSavedCar && v == null ? 'مطلوب اختيار السنة' : null,
-                        ),
-                        if (year != null) ...[
+                          _selectedCarPreview(),
                           const SizedBox(height: 16),
                           _vinField(),
+                        ] else ...[
+                          DropdownSearch<Map<String, dynamic>>(
+                            items: carProvider.brands,
+                            itemAsString: (item) =>
+                                item['name']?.toString() ?? '',
+                            selectedItem: selectedBrandItem,
+                            dropdownDecoratorProps: DropDownDecoratorProps(
+                              dropdownSearchDecoration: _inputDecoration(
+                                label: 'الشركة المصنعة',
+                                icon: Icons.car_rental,
+                              ),
+                            ),
+                            popupProps: const PopupProps.menu(
+                              showSearchBox: true,
+                              searchFieldProps: TextFieldProps(
+                                decoration: InputDecoration(
+                                  hintText: 'ابحث عن الشركة...',
+                                  border: OutlineInputBorder(),
+                                ),
+                              ),
+                            ),
+                            validator: (v) => !useSavedCar && v == null
+                                ? 'مطلوب اختيار الشركة'
+                                : null,
+                            onChanged: (value) async {
+                              final code = value?['code']?.toString();
+                              final brandName = value?['name']?.toString();
+
+                              setState(() {
+                                selectedBrandCode = code;
+                                selectedBrandName = brandName;
+                                selectedModel = null;
+                                year = null;
+                              });
+                              _setVin(null);
+                              _scheduleDraftSave();
+
+                              if (code == null || code.isEmpty) return;
+
+                              try {
+                                await context
+                                    .read<CarProvider>()
+                                    .fetchModels(code);
+                              } catch (e) {
+                                if (!mounted) return;
+                                _showAppSnackBar(
+                                  'تعذر تحميل الموديلات',
+                                  isError: true,
+                                );
+                              }
+                            },
+                          ),
+                          const SizedBox(height: 16),
+                          if (selectedBrandCode != null)
+                            carProvider.isLoadingModels
+                                ? const Center(
+                                    child: Padding(
+                                      padding: EdgeInsets.all(12),
+                                      child: CircularProgressIndicator(),
+                                    ),
+                                  )
+                                : DropdownSearch<String>(
+                                    items: carProvider.models,
+                                    selectedItem: selectedModel,
+                                    dropdownDecoratorProps:
+                                        DropDownDecoratorProps(
+                                      dropdownSearchDecoration:
+                                          _inputDecoration(
+                                        label: 'موديل السيارة',
+                                        icon: Icons.directions_car,
+                                      ),
+                                    ),
+                                    popupProps: const PopupProps.menu(
+                                      showSearchBox: true,
+                                      searchFieldProps: TextFieldProps(
+                                        decoration: InputDecoration(
+                                          hintText: 'ابحث عن الموديل...',
+                                          border: OutlineInputBorder(),
+                                        ),
+                                      ),
+                                    ),
+                                    onChanged: (value) {
+                                      setState(() => selectedModel = value);
+                                      _scheduleDraftSave();
+                                    },
+                                    validator: (v) =>
+                                        !useSavedCar && (v == null || v.isEmpty)
+                                            ? 'مطلوب اختيار الموديل'
+                                            : null,
+                                  ),
+                          if (!carProvider.isLoadingModels &&
+                              selectedBrandCode != null &&
+                              carProvider.models.isEmpty)
+                            const Padding(
+                              padding: EdgeInsets.only(top: 8),
+                              child: Text(
+                                'لا توجد موديلات متاحة',
+                                style: TextStyle(color: Colors.redAccent),
+                              ),
+                            ),
+                          const SizedBox(height: 16),
+                          DropdownButtonFormField<String>(
+                            decoration: _inputDecoration(
+                              label: 'سنة الصنع',
+                              icon: Icons.calendar_month,
+                            ),
+                            items: CarData.years
+                                .map(
+                                  (y) => DropdownMenuItem<String>(
+                                    value: y,
+                                    child: Text(y),
+                                  ),
+                                )
+                                .toList(),
+                            initialValue: year,
+                            onChanged: (v) {
+                              setState(() => year = v);
+                              _scheduleDraftSave();
+                            },
+                            validator: (v) => !useSavedCar && v == null
+                                ? 'مطلوب اختيار السنة'
+                                : null,
+                          ),
+                          if (year != null) ...[
+                            const SizedBox(height: 16),
+                            _vinField(),
+                          ],
                         ],
                       ],
-                    ],
+                    ),
                   ),
-                ),
-                const SizedBox(height: 16),
-                _card(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _sectionTitle("صورة القطعة (اختياري)"),
-                      GestureDetector(
-                        onTap: _pickImage,
-                        child: Container(
-                          height: 170,
-                          decoration: BoxDecoration(
-                            border: Border.all(color: Colors.grey.shade300),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: _pickedImage != null
-                              ? ClipRRect(
-                            borderRadius: BorderRadius.circular(12),
-                            child: Image.file(
-                              _pickedImage!,
-                              fit: BoxFit.cover,
-                              width: double.infinity,
-                            ),
-                          )
-                              : const Center(
-                            child: Text(
-                              'اضغط لاختيار صورة',
-                              style: TextStyle(color: Colors.grey),
+                  const SizedBox(height: 16),
+                  _card(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _sectionTitle("صورة القطعة (اختياري)"),
+                        DropTarget(
+                          enable: _draftReady && !isSubmitting,
+                          onDragEntered: (_) {
+                            if (mounted) {
+                              setState(() => _isDraggingImage = true);
+                            }
+                          },
+                          onDragExited: (_) {
+                            if (mounted) {
+                              setState(() => _isDraggingImage = false);
+                            }
+                          },
+                          onDragDone: (detail) async {
+                            if (mounted) {
+                              setState(() => _isDraggingImage = false);
+                            }
+                            await _handleDroppedImages(detail.files);
+                          },
+                          child: GestureDetector(
+                            onTap: _pickImage,
+                            child: Container(
+                              height: 170,
+                              decoration: BoxDecoration(
+                                border: Border.all(
+                                  color: _isDraggingImage
+                                      ? AppColors.primary
+                                      : Colors.grey.shade300,
+                                  width: _isDraggingImage ? 2 : 1,
+                                ),
+                                borderRadius: BorderRadius.circular(12),
+                                color: _isDraggingImage
+                                    ? AppColors.primary.withOpacity(0.08)
+                                    : null,
+                              ),
+                              child: _pickedImageBytes != null
+                                  ? ClipRRect(
+                                      borderRadius: BorderRadius.circular(12),
+                                      child: Image.memory(
+                                        _pickedImageBytes!,
+                                        fit: BoxFit.cover,
+                                        width: double.infinity,
+                                      ),
+                                    )
+                                  : Center(
+                                      child: Text(
+                                        _isDraggingImage
+                                            ? 'أفلت الصورة هنا'
+                                            : 'اضغط لاختيار صورة أو اسحبها هنا',
+                                        style: const TextStyle(
+                                          color: Colors.grey,
+                                        ),
+                                      ),
+                                    ),
                             ),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
-                _card(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _sectionTitle("ملاحظات (اختياري)"),
-                      TextFormField(
-                        maxLines: 4,
-                        decoration: _inputDecoration(
-                          label: 'اكتب ملاحظاتك هنا',
-                          icon: Icons.notes,
-                        ).copyWith(alignLabelWithHint: true),
-                        onSaved: (v) => note = v,
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 24),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton.icon(
-                    onPressed: isSubmitting ? null : _submit,
-                    icon: const Icon(Icons.send),
-                    label: Text(
-                      isSubmitting ? 'جارٍ الإرسال...' : 'إرسال الطلب',
-                      style: const TextStyle(fontSize: 16),
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
+                      ],
                     ),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 16),
+                  _card(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _sectionTitle("ملاحظات (اختياري)"),
+                        TextFormField(
+                          controller: _noteController,
+                          maxLines: 4,
+                          decoration: _inputDecoration(
+                            label: 'اكتب ملاحظاتك هنا',
+                            icon: Icons.notes,
+                          ).copyWith(alignLabelWithHint: true),
+                          onChanged: (v) => note = v,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      onPressed: isSubmitting || !_draftReady ? null : _submit,
+                      icon: const Icon(Icons.send),
+                      label: Text(
+                        isSubmitting ? 'جارٍ الإرسال...' : 'إرسال الطلب',
+                        style: const TextStyle(fontSize: 16),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        backgroundColor: AppColors.primary,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

@@ -12,7 +12,7 @@ class RecommendationRequestsPage extends StatelessWidget {
         // استخدام اللون الأساسي من الثيم بدلاً من الأزرق الصريح
         backgroundColor: AppColors.primary,
       ),
-      body: Center(
+      body: const Center(
         child: Text(
           'هنا سيتم عرض طلبات التوصية الواردة من الزبائن.',
           style: TextStyle(fontSize: 18),

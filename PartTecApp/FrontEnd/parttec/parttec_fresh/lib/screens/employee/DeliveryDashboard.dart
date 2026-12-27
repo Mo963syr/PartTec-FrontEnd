@@ -4,7 +4,7 @@ import '../auth/auth_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class DeliveryDashboard extends StatefulWidget {
-  const DeliveryDashboard({Key? key}) : super(key: key);
+  const DeliveryDashboard({super.key});
 
   @override
   State<DeliveryDashboard> createState() => _DeliveryDashboardState();

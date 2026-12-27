@@ -1,3 +1,4 @@
+import 'package:parttec/Widgets/cached_image.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -6,6 +7,8 @@ import '../../providers/seller_orders_provider.dart';
 import 'SellerOrderDetailsPage.dart';
 
 class GroupedOrdersPage extends StatefulWidget {
+  const GroupedOrdersPage({super.key});
+
   @override
   _GroupedOrdersPageState createState() => _GroupedOrdersPageState();
 }
@@ -76,7 +79,7 @@ class _GroupedOrdersPageState extends State<GroupedOrdersPage>
       child: ClipOval(
         child: imageUrl.isEmpty
             ? Icon(Icons.person, color: Colors.blue.shade800)
-            : Image.network(
+            : CachedImage.network(
                 imageUrl,
                 width: size,
                 height: size,

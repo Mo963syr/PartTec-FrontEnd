@@ -1,3 +1,4 @@
+import 'package:parttec/Widgets/cached_image.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:latlong2/latlong.dart';
@@ -13,6 +14,7 @@ import '../home/home_page.dart';
 import '../order/PaymentPage.dart';
 import '../supplier/supplier_dashboard.dart';
 import '../../providers/currency_provider.dart';
+
 class OrderSummaryPage extends StatefulWidget {
   final List<CartItem> items;
   final double total;
@@ -20,12 +22,12 @@ class OrderSummaryPage extends StatefulWidget {
   final String paymentMethod;
 
   const OrderSummaryPage({
-    Key? key,
+    super.key,
     required this.items,
     required this.total,
     required this.location,
     required this.paymentMethod,
-  }) : super(key: key);
+  });
 
   @override
   State<OrderSummaryPage> createState() => _OrderSummaryPageState();
@@ -52,7 +54,7 @@ class _OrderSummaryPageState extends State<OrderSummaryPage> {
 
     setState(() {
       _locationName =
-      (savedName != null && savedName.trim().isNotEmpty) ? savedName : null;
+          (savedName != null && savedName.trim().isNotEmpty) ? savedName : null;
       _loadingLocationName = false;
     });
   }
@@ -119,12 +121,12 @@ class _OrderSummaryPageState extends State<OrderSummaryPage> {
       if (role == 'seller') {
         Navigator.of(context).pushAndRemoveUntil(
           MaterialPageRoute(builder: (_) => const SupplierDashboard()),
-              (route) => false,
+          (route) => false,
         );
       } else {
         Navigator.of(context).pushAndRemoveUntil(
           MaterialPageRoute(builder: (_) => const HomePage()),
-              (route) => false,
+          (route) => false,
         );
       }
     }
@@ -219,8 +221,8 @@ class _OrderSummaryPageState extends State<OrderSummaryPage> {
           Expanded(
             child: Text(
               'الموقع المحدد:\n'
-                  '${widget.location.latitude.toStringAsFixed(5)}, '
-                  '${widget.location.longitude.toStringAsFixed(5)}',
+              '${widget.location.latitude.toStringAsFixed(5)}, '
+              '${widget.location.longitude.toStringAsFixed(5)}',
               style: const TextStyle(
                 fontSize: 14,
                 height: 1.5,
@@ -242,21 +244,21 @@ class _OrderSummaryPageState extends State<OrderSummaryPage> {
         height: 84,
         color: Colors.grey.shade100,
         child: hasImage
-            ? Image.network(
-          imageUrl,
-          fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => _buildImagePlaceholder(),
-          loadingBuilder: (context, child, progress) {
-            if (progress == null) return child;
-            return const Center(
-              child: SizedBox(
-                width: 22,
-                height: 22,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
-            );
-          },
-        )
+            ? CachedImage.network(
+                imageUrl,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => _buildImagePlaceholder(),
+                loadingBuilder: (context, child, progress) {
+                  if (progress == null) return child;
+                  return const Center(
+                    child: SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  );
+                },
+              )
             : _buildImagePlaceholder(),
       ),
     );
@@ -344,7 +346,7 @@ class _OrderSummaryPageState extends State<OrderSummaryPage> {
     final itemTotal = item.part.price * item.quantity;
 
     // إذا كان اسم الحقل مختلفاً بدّل image إلى الاسم الصحيح
-    final String? imageUrl = item.part.imageUrl;
+    final String imageUrl = item.part.imageUrl;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
@@ -393,7 +395,7 @@ class _OrderSummaryPageState extends State<OrderSummaryPage> {
                     'إجمالي الصنف: ${currency?.formatPrice(itemTotal)}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
+                    style: const TextStyle(
                       color: AppColors.primary,
                       fontWeight: FontWeight.w700,
                       fontSize: 13.5,
@@ -501,20 +503,20 @@ class _OrderSummaryPageState extends State<OrderSummaryPage> {
                   ),
                   child: _isSending
                       ? const SizedBox(
-                    width: 22,
-                    height: 22,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2.5,
-                      color: Colors.white,
-                    ),
-                  )
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.5,
+                            color: Colors.white,
+                          ),
+                        )
                       : const Text(
-                    'تأكيد الطلب',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
+                          'تأكيد الطلب',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                 ),
               ),
             ],
@@ -587,7 +589,8 @@ class _OrderSummaryPageState extends State<OrderSummaryPage> {
                 Icons.inventory_2_outlined,
               ),
               const SizedBox(height: 12),
-              ...widget.items.map((item) => _buildOrderItemCard(item, currency)),
+              ...widget.items
+                  .map((item) => _buildOrderItemCard(item, currency)),
               const SizedBox(height: 10),
               Container(
                 width: double.infinity,
@@ -616,9 +619,9 @@ class _OrderSummaryPageState extends State<OrderSummaryPage> {
                       title: 'عدد الأصناف',
                       value: '${widget.items.length}',
                     ),
-                    if(_deliveryFee==0)...[
+                    if (_deliveryFee == 0) ...[
                       const SizedBox(height: 8),
-                      Text(
+                      const Text(
                         'رسوم التوصيل : سيتم تحديدها بعد التأكيد',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -628,14 +631,14 @@ class _OrderSummaryPageState extends State<OrderSummaryPage> {
                           fontSize: 13.5,
                         ),
                       ),
-                    ]
-                    else...[
+                    ] else ...[
                       const SizedBox(height: 8),
-                    _buildSummaryRow(
-                      title: 'رسوم التوصيل',
-                      value: _formatPrice(currency, _deliveryFee),
-                    ),]
-                    ,const Divider(height: 24),
+                      _buildSummaryRow(
+                        title: 'رسوم التوصيل',
+                        value: _formatPrice(currency, _deliveryFee),
+                      ),
+                    ],
+                    const Divider(height: 24),
                     _buildSummaryRow(
                       title: 'المجموع النهائي',
                       value: _formatPrice(currency, widget.total),

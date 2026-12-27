@@ -279,7 +279,7 @@ class _UserDeliveredOrdersPageState extends State<UserDeliveredOrdersPage> {
           alignment: BarChartAlignment.center,
           barTouchData: BarTouchData(enabled: true),
           titlesData: FlTitlesData(
-            leftTitles: AxisTitles(
+            leftTitles: const AxisTitles(
                 sideTitles: SideTitles(showTitles: true, reservedSize: 40)),
             bottomTitles: AxisTitles(
               sideTitles: SideTitles(

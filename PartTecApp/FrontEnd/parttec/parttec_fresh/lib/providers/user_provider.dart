@@ -245,8 +245,8 @@ class UserProvider with ChangeNotifier {
         throw Exception('لم يتم العثور على userId. الرجاء تسجيل الدخول أولاً.');
       }
 
-      final _lat = double.parse(lat.toStringAsFixed(6));
-      final _lng = double.parse(lng.toStringAsFixed(6));
+      final lat0 = double.parse(lat.toStringAsFixed(6));
+      final lng0 = double.parse(lng.toStringAsFixed(6));
 
       // ✅ نفس المسار الذي كتبته أنت سابقاً
       final url =
@@ -255,12 +255,12 @@ class UserProvider with ChangeNotifier {
       final res = await http.post(
         url,
         headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({'lat': _lat, 'lng': _lng}),
+        body: jsonEncode({'lat': lat0, 'lng': lng0}),
       );
 
       if (res.statusCode >= 200 && res.statusCode < 300) {
         // حدّث محلياً
-        profile = (profile ?? UserProfile()).copyWith(lat: _lat, lng: _lng);
+        profile = (profile ?? UserProfile()).copyWith(lat: lat0, lng: lng0);
 
         isSaving = false;
         notifyListeners();

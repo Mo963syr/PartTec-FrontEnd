@@ -1,3 +1,4 @@
+import 'package:parttec/Widgets/cached_image.dart';
 import 'package:flutter/material.dart';
 import 'package:parttec/utils/app_settings.dart';
 import 'package:provider/provider.dart';
@@ -17,7 +18,7 @@ import '../../providers/currency_provider.dart';
 class PartDetailsPage extends StatefulWidget {
   final Part part;
 
-  const PartDetailsPage({Key? key, required this.part}) : super(key: key);
+  const PartDetailsPage({super.key, required this.part});
 
   @override
   State<PartDetailsPage> createState() => _PartDetailsPageState();
@@ -139,7 +140,7 @@ class _PartDetailsPageState extends State<PartDetailsPage> {
                                               horizontal: 8,
                                               vertical: 10,
                                             ),
-                                            child: Image.network(
+                                            child: CachedImage.network(
                                               url,
                                               fit: BoxFit.contain,
                                               alignment: Alignment.center,
@@ -559,7 +560,7 @@ class _FullScreenGalleryPageState extends State<_FullScreenGalleryPage> {
               minScale: 1.0,
               maxScale: 4.0,
               child: Center(
-                child: Image.network(
+                child: CachedImage.network(
                   widget.images[i],
                   fit: BoxFit.contain,
                   errorBuilder: (_, __, ___) => const Icon(
@@ -682,7 +683,9 @@ class _BottomAddToCartState extends State<_BottomAddToCart> {
           child: ElevatedButton.icon(
             onPressed: () async {
               if (!await AuthGuard.requireLogin(context,
-                  action: 'إضافة القطعة إلى السلة')) return;
+                  action: 'إضافة القطعة إلى السلة')) {
+                return;
+              }
               final success = await context
                   .read<CartProvider>()
                   .addToCartToServer(widget.part, _quantity);
@@ -716,7 +719,7 @@ class _BottomAddToCartState extends State<_BottomAddToCart> {
 
 class _ReviewsGate extends StatefulWidget {
   final String partId;
-  const _ReviewsGate({Key? key, required this.partId}) : super(key: key);
+  const _ReviewsGate({super.key, required this.partId});
 
   @override
   State<_ReviewsGate> createState() => _ReviewsGateState();
@@ -764,7 +767,7 @@ class _ReviewsGateState extends State<_ReviewsGate>
 
 class _PartStarRating extends StatefulWidget {
   final String partId;
-  const _PartStarRating({Key? key, required this.partId}) : super(key: key);
+  const _PartStarRating({super.key, required this.partId});
 
   @override
   State<_PartStarRating> createState() => _PartStarRatingState();

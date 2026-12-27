@@ -1,3 +1,4 @@
+import 'package:parttec/Widgets/cached_image.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:latlong2/latlong.dart';
@@ -504,7 +505,7 @@ class _CartPageState extends State<CartPage> {
                 Text(
                   currency.formatPrice(part.price),
                   textAlign: TextAlign.right,
-                  style: TextStyle(
+                  style: const TextStyle(
                     color: AppColors.success,
                     fontWeight: FontWeight.w700,
                     fontSize: 14,
@@ -522,7 +523,7 @@ class _CartPageState extends State<CartPage> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.right,
-                    style: TextStyle(
+                    style: const TextStyle(
                       color: AppColors.primary,
                       fontWeight: FontWeight.w700,
                       fontSize: 13.5,
@@ -535,7 +536,7 @@ class _CartPageState extends State<CartPage> {
           const SizedBox(width: 12),
           ClipRRect(
             borderRadius: BorderRadius.circular(12),
-            child: Image.network(
+            child: CachedImage.network(
               imageUrl,
               width: 78,
               height: 78,

@@ -4,7 +4,7 @@ class CategoryChipsBar extends StatelessWidget {
   final List<Map<String, dynamic>> categories;
   final int selectedIndex;
   final ValueChanged<int> onChanged;
-  const CategoryChipsBar({
+  const CategoryChipsBar({super.key, 
     required this.categories,
     required this.selectedIndex,
     required this.onChanged,

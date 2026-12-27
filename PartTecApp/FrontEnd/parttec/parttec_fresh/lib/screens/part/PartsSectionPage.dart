@@ -44,7 +44,7 @@ class PartsSectionPage extends StatelessWidget {
                           Navigator.push(
                             context,
                             MaterialPageRoute(
-                              builder: (_) => KiaPartAddPage(),
+                              builder: (_) => const KiaPartAddPage(),
                             ),
                           );
                         },

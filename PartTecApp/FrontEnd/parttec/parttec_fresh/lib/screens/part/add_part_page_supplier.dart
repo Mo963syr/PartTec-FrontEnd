@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -9,6 +11,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../providers/add_part_provider.dart';
+import '../../services/form_draft_store.dart';
 import '../../utils/app_settings.dart';
 import '../../theme/app_theme.dart';
 import '../qr/qr_scan_page.dart';
@@ -33,7 +36,8 @@ class KiaPartAddPage extends StatefulWidget {
   State<KiaPartAddPage> createState() => _KiaPartAddPageState();
 }
 
-class _KiaPartAddPageState extends State<KiaPartAddPage> {
+class _KiaPartAddPageState extends State<KiaPartAddPage>
+    with WidgetsBindingObserver {
   static const String _manualOption = 'أخرى (يدوي)';
   static const String _defaultWarehouse = 'مستودع القدم';
 
@@ -100,6 +104,7 @@ class _KiaPartAddPageState extends State<KiaPartAddPage> {
   final countController = TextEditingController(text: '1');
 
   final List<_PickedPartImage> _pickedImages = [];
+  bool _isDraggingImages = false;
 
   // سجلات سابقة للاقتراحات أثناء الكتابة
   final Map<String, List<String>> _historyByField = {
@@ -120,16 +125,25 @@ class _KiaPartAddPageState extends State<KiaPartAddPage> {
   bool isSubmitting = false;
   bool isBrandsLoading = false;
   bool isModelsLoading = false;
+  String? _draftKey;
+  Timer? _draftSaveTimer;
+  bool _draftReady = false;
+  bool _draftImagesDirty = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _loadHistorySuggestions();
+    _restoreDraft();
     _fetchBrands();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _draftSaveTimer?.cancel();
+    if (_draftReady) unawaited(_saveDraft());
     priceController.dispose();
     serialNumberController.dispose();
     countController.dispose();
@@ -140,6 +154,125 @@ class _KiaPartAddPageState extends State<KiaPartAddPage> {
     customStatusController.dispose();
     customWarehouseController.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed && _draftReady) {
+      _draftSaveTimer?.cancel();
+      unawaited(_saveDraft());
+    }
+  }
+
+  Future<void> _restoreDraft() async {
+    final userId = await SessionStore.userId();
+    _draftKey = 'supplier_part_${userId ?? 'anonymous'}';
+    final values = await FormDraftStore.loadFields(_draftKey!);
+    final images = await FormDraftStore.loadImages(_draftKey!);
+    if (!mounted) return;
+
+    setState(() {
+      selectedBrand = values['selectedBrand'] as String?;
+      selectedModel = values['selectedModel'] as String?;
+      selectedYear = values['selectedYear'] as String?;
+      selectedPart = values['selectedPart'] as String?;
+      selectedCategory = values['selectedCategory'] as String? ?? 'محرك';
+      selectedStatus = values['selectedStatus'] as String? ?? 'مستعمل';
+      selectedWarehouse =
+          values['selectedWarehouse'] as String? ?? _defaultWarehouse;
+      isCustomBrand = values['isCustomBrand'] as bool? ?? false;
+      isCustomModel = values['isCustomModel'] as bool? ?? true;
+      isCustomPart = values['isCustomPart'] as bool? ?? true;
+      isCustomCategory = values['isCustomCategory'] as bool? ?? false;
+      isCustomStatus = values['isCustomStatus'] as bool? ?? false;
+      isCustomWarehouse = values['isCustomWarehouse'] as bool? ?? false;
+      customBrandController.text = values['customBrand'] as String? ?? '';
+      customModelController.text = values['customModel'] as String? ?? '';
+      customPartController.text = values['customPart'] as String? ?? '';
+      customCategoryController.text = values['customCategory'] as String? ?? '';
+      customStatusController.text = values['customStatus'] as String? ?? '';
+      customWarehouseController.text =
+          values['customWarehouse'] as String? ?? _defaultWarehouse;
+      priceController.text = values['price'] as String? ?? '';
+      serialNumberController.text = values['serialNumber'] as String? ?? '';
+      countController.text = values['count'] as String? ?? '1';
+      _pickedImages
+        ..clear()
+        ..addAll(images.map((image) => _PickedPartImage(
+              bytes: image.bytes,
+              name: image.name,
+              file: image.path == null ? null : File(image.path!),
+            )));
+      _draftReady = true;
+      _draftImagesDirty = false;
+    });
+
+    for (final controller in [
+      customBrandController,
+      customModelController,
+      customPartController,
+      customCategoryController,
+      customStatusController,
+      customWarehouseController,
+      priceController,
+      serialNumberController,
+      countController,
+    ]) {
+      controller.addListener(_scheduleDraftSave);
+    }
+    if (selectedBrand != null && !isCustomBrand) {
+      await _fetchModels(selectedBrand!);
+      if (mounted) {
+        setState(() => selectedModel = values['selectedModel'] as String?);
+      }
+    }
+  }
+
+  void _scheduleDraftSave() {
+    if (!_draftReady || _draftKey == null) return;
+    _draftSaveTimer?.cancel();
+    _draftSaveTimer = Timer(const Duration(milliseconds: 350), _saveDraft);
+  }
+
+  Future<void> _saveDraft() async {
+    final key = _draftKey;
+    if (!_draftReady || key == null) return;
+    try {
+      await FormDraftStore.saveFields(key, {
+        'selectedBrand': selectedBrand,
+        'selectedModel': selectedModel,
+        'selectedYear': selectedYear,
+        'selectedPart': selectedPart,
+        'selectedCategory': selectedCategory,
+        'selectedStatus': selectedStatus,
+        'selectedWarehouse': selectedWarehouse,
+        'isCustomBrand': isCustomBrand,
+        'isCustomModel': isCustomModel,
+        'isCustomPart': isCustomPart,
+        'isCustomCategory': isCustomCategory,
+        'isCustomStatus': isCustomStatus,
+        'isCustomWarehouse': isCustomWarehouse,
+        'customBrand': customBrandController.text,
+        'customModel': customModelController.text,
+        'customPart': customPartController.text,
+        'customCategory': customCategoryController.text,
+        'customStatus': customStatusController.text,
+        'customWarehouse': customWarehouseController.text,
+        'price': priceController.text,
+        'serialNumber': serialNumberController.text,
+        'count': countController.text,
+      });
+      if (_draftImagesDirty) {
+        await FormDraftStore.saveImages(
+          key,
+          _pickedImages.map((image) => image.bytes).toList(),
+          _pickedImages.map((image) => image.name).toList(),
+        );
+        _draftImagesDirty = false;
+      }
+    } catch (_) {
+      // Draft persistence must not interrupt editing or submission.
+    }
   }
 
   String get _finalBrand =>
@@ -307,6 +440,79 @@ class _KiaPartAddPageState extends State<KiaPartAddPage> {
     }
   }
 
+  bool _isImagePath(String pathOrName) {
+    final lower = pathOrName.toLowerCase();
+    return lower.endsWith('.jpg') ||
+        lower.endsWith('.jpeg') ||
+        lower.endsWith('.png') ||
+        lower.endsWith('.webp') ||
+        lower.endsWith('.gif') ||
+        lower.endsWith('.bmp');
+  }
+
+  String _droppedImageName(XFile file, int index) {
+    final name = file.name.trim();
+    if (_isImagePath(name)) return name;
+
+    final extension = switch (file.mimeType?.toLowerCase()) {
+      'image/png' => 'png',
+      'image/webp' => 'webp',
+      'image/gif' => 'gif',
+      'image/bmp' => 'bmp',
+      'image/jpeg' => 'jpg',
+      _ => null,
+    };
+    if (extension != null) {
+      final base = name.isEmpty ? 'part_image_$index' : name;
+      return '$base.$extension';
+    }
+    return name.isEmpty
+        ? 'part_image_${DateTime.now().millisecondsSinceEpoch}_$index.jpg'
+        : name;
+  }
+
+  Future<void> _handleDroppedFiles(List<XFile> files) async {
+    if (isSubmitting || files.isEmpty) return;
+
+    final List<_PickedPartImage> newlyPicked = [];
+  var readFailures = 0;
+    for (var i = 0; i < files.length; i++) {
+      final item = files[i];
+    final fileName = _droppedImageName(item, i);
+
+    if (!_isImagePath(fileName) &&
+        !_isImagePath(item.path) &&
+        !(item.mimeType?.toLowerCase().startsWith('image/') ?? false)) {
+        continue;
+      }
+
+      try {
+        final bytes = await item.readAsBytes();
+        if (bytes.isEmpty) continue;
+        newlyPicked.add(
+          _PickedPartImage(
+            bytes: bytes,
+            name: fileName,
+            file: kIsWeb ? null : File(item.path),
+          ),
+        );
+      } catch (_) {
+        readFailures++;
+      }
+    }
+
+    if (newlyPicked.isNotEmpty && mounted) {
+      setState(() => _pickedImages.addAll(newlyPicked));
+      _draftImagesDirty = true;
+      _scheduleDraftSave();
+    } else if (readFailures > 0 && mounted) {
+      _showFriendlyFeedback(
+        'تعذرت قراءة الصورة المسقطة؛ جرّب اختيارها من زر الصور.',
+        isSuccess: false,
+      );
+    }
+  }
+
   Future<void> _pickImages() async {
     final picker = ImagePicker();
     final pickedList = await picker.pickMultiImage(imageQuality: 85);
@@ -330,12 +536,16 @@ class _KiaPartAddPageState extends State<KiaPartAddPage> {
 
     if (mounted) {
       setState(() => _pickedImages.addAll(newlyPicked));
+      _draftImagesDirty = true;
+      _scheduleDraftSave();
     }
   }
 
   void _removeImageAt(int index) {
     if (index < 0 || index >= _pickedImages.length) return;
     setState(() => _pickedImages.removeAt(index));
+    _draftImagesDirty = true;
+    _scheduleDraftSave();
   }
 
   List<http.MultipartFile> _buildMultipartImages() {
@@ -412,6 +622,10 @@ class _KiaPartAddPageState extends State<KiaPartAddPage> {
       return;
     }
 
+    _draftSaveTimer?.cancel();
+    await _saveDraft();
+    if (!mounted) return;
+
     setState(() => isSubmitting = true);
 
     final provider = context.read<AddPartProvider>();
@@ -443,6 +657,8 @@ class _KiaPartAddPageState extends State<KiaPartAddPage> {
 
     if (ok) {
       await _saveCurrentValuesToHistory();
+      await FormDraftStore.clear(_draftKey!);
+      _draftReady = false;
       _showFriendlyFeedback(
         'تمت إضافة القطعة بنجاح إلى $_finalWarehouse.',
         isSuccess: true,
@@ -530,7 +746,7 @@ class _KiaPartAddPageState extends State<KiaPartAddPage> {
         const SizedBox(height: 6),
         if (!isManualMode)
           DropdownButtonFormField<String>(
-            value: safeQuickValue,
+            initialValue: safeQuickValue,
             isExpanded: true,
             hint: Text('اختر $label من القائمة'),
             decoration: InputDecoration(
@@ -546,7 +762,10 @@ class _KiaPartAddPageState extends State<KiaPartAddPage> {
                   ),
                 )
                 .toList(),
-            onChanged: onQuickSelected,
+            onChanged: (value) {
+              onQuickSelected(value);
+              _scheduleDraftSave();
+            },
             validator: (val) {
               if (manualController.text.trim().isEmpty &&
                   (val == null || val.isEmpty)) {
@@ -557,9 +776,9 @@ class _KiaPartAddPageState extends State<KiaPartAddPage> {
           ),
         if (isManualMode) ...[
           DropdownButtonFormField<String>(
-            value: safeQuickValue,
+            initialValue: safeQuickValue,
             isExpanded: true,
-            hint: Text('تعبئة سريعة من القائمة (اختياري)'),
+            hint: const Text('تعبئة سريعة من القائمة (اختياري)'),
             decoration: InputDecoration(
               labelText: 'قائمة سريعة لـ $label',
               border: OutlineInputBorder(
@@ -574,7 +793,10 @@ class _KiaPartAddPageState extends State<KiaPartAddPage> {
                   ),
                 )
                 .toList(),
-            onChanged: onQuickSelected,
+            onChanged: (value) {
+              onQuickSelected(value);
+              _scheduleDraftSave();
+            },
           ),
           const SizedBox(height: AppSpaces.sm),
           TextFormField(
@@ -638,7 +860,7 @@ class _KiaPartAddPageState extends State<KiaPartAddPage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         DropdownButtonFormField<String>(
-          value: safeValue,
+          initialValue: safeValue,
           isExpanded: true,
           decoration: InputDecoration(
             labelText: isLoading ? '$label (جاري التحميل...)' : label,
@@ -655,6 +877,7 @@ class _KiaPartAddPageState extends State<KiaPartAddPage> {
           onChanged: (val) {
             setState(() => _activeSuggestionField = null);
             onChanged(val);
+            _scheduleDraftSave();
           },
           validator: (val) {
             if (val == null || val.isEmpty) {
@@ -698,6 +921,71 @@ class _KiaPartAddPageState extends State<KiaPartAddPage> {
           ),
         ],
       ],
+    );
+  }
+
+  Widget _buildImagesPickerAndDropSection() {
+    return DropTarget(
+      enable: _draftReady && !isSubmitting,
+      onDragEntered: (_) {
+        if (!isSubmitting && mounted) {
+          setState(() => _isDraggingImages = true);
+        }
+      },
+      onDragExited: (_) {
+        if (mounted) {
+          setState(() => _isDraggingImages = false);
+        }
+      },
+      onDragDone: (detail) async {
+        if (mounted) {
+          setState(() => _isDraggingImages = false);
+        }
+        await _handleDroppedFiles(detail.files);
+      },
+      child: Container(
+        padding: const EdgeInsets.all(AppSpaces.sm),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: _isDraggingImages
+                ? Theme.of(context).colorScheme.primary
+                : Colors.grey.shade400,
+            width: _isDraggingImages ? 2 : 1,
+          ),
+          color: _isDraggingImages
+              ? Theme.of(context).colorScheme.primary.withOpacity(0.08)
+              : null,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            OutlinedButton.icon(
+              onPressed: isSubmitting ? null : _pickImages,
+              icon: const Icon(Icons.add_photo_alternate),
+              label: Text(
+                _pickedImages.isEmpty
+                    ? 'اختيار صور القطعة *'
+                    : 'إضافة صور أخرى (${_pickedImages.length})',
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              _isDraggingImages
+                  ? 'أفلت الصور هنا لإضافتها'
+                  : 'أو اسحب وأفلت الصور هنا',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 12,
+                color: _isDraggingImages
+                    ? Theme.of(context).colorScheme.primary
+                    : Colors.grey.shade600,
+              ),
+            ),
+            _buildImagesPreview(),
+          ],
+        ),
+      ),
     );
   }
 
@@ -764,7 +1052,7 @@ class _KiaPartAddPageState extends State<KiaPartAddPage> {
     return SizedBox(
       height: 50,
       child: ElevatedButton(
-        onPressed: isSubmitting ? null : _submit,
+        onPressed: isSubmitting || !_draftReady ? null : _submit,
         child: AnimatedSwitcher(
           duration: const Duration(milliseconds: 250),
           transitionBuilder: (child, animation) => FadeTransition(
@@ -806,290 +1094,292 @@ class _KiaPartAddPageState extends State<KiaPartAddPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('إضافة قطعة')),
-      body: GestureDetector(
-        onTap: () {
-          if (_activeSuggestionField != null) {
-            setState(() => _activeSuggestionField = null);
-          }
-        },
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpaces.md),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _buildDropdownWithManual(
-                  fieldKey: 'brand',
-                  label: 'البراند',
-                  items: brands,
-                  value: selectedBrand,
-                  isCustom: isCustomBrand,
-                  customController: customBrandController,
-                  customHint: 'أدخل اسم البراند يدوياً',
-                  isLoading: isBrandsLoading,
-                  onChanged: (val) {
-                    setState(() {
-                      selectedBrand = val;
-                      isCustomBrand = (val == _manualOption);
-                      if (!isCustomBrand) {
-                        customBrandController.clear();
-                      }
-                      selectedModel = null;
-                      customModelController.clear();
-                    });
-                    if (val != null && val != _manualOption) {
-                      _fetchModels(val);
-                    } else {
-                      setState(() => models = [_manualOption]);
-                    }
-                  },
-                ),
-                const SizedBox(height: AppSpaces.md),
-
-                // الموديل: يدوي افتراضياً مع إمكانية التحديد من القائمة
-                _buildDefaultManualWithQuickPick(
-                  fieldKey: 'model',
-                  label: 'الموديل',
-                  quickItems: models,
-                  selectedQuickValue: selectedModel,
-                  isManualMode: isCustomModel,
-                  manualController: customModelController,
-                  manualHint: 'اكتب اسم الموديل يدوياً',
-                  isLoading: isModelsLoading,
-                  onQuickSelected: (val) {
-                    setState(() {
-                      selectedModel = val;
-                      if (val != null) {
-                        customModelController.text = val;
-                      }
-                    });
-                  },
-                  onEnableManual: () {
-                    setState(() => isCustomModel = !isCustomModel);
-                  },
-                ),
-                const SizedBox(height: AppSpaces.md),
-
-                // سنة الصنع اختيار من القائمة فقط.
-                DropdownButtonFormField<String>(
-                  value: years.contains(selectedYear) ? selectedYear : null,
-                  isExpanded: true,
-                  decoration: InputDecoration(
-                    labelText: 'سنة الصنع',
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  items: years
-                      .map((year) => DropdownMenuItem<String>(
-                            value: year,
-                            child: Text(year),
-                          ))
-                      .toList(),
-                  onChanged: (year) => setState(() => selectedYear = year),
-                  validator: (year) => year == null || year.isEmpty
-                      ? 'يرجى اختيار سنة الصنع'
-                      : null,
-                ),
-                const SizedBox(height: AppSpaces.md),
-
-                // اسم القطعة: يدوي افتراضياً مع إمكانية التحديد من القائمة
-                _buildDefaultManualWithQuickPick(
-                  fieldKey: 'part',
-                  label: 'اسم القطعة',
-                  quickItems: partsList,
-                  selectedQuickValue: selectedPart,
-                  isManualMode: isCustomPart,
-                  manualController: customPartController,
-                  manualHint: 'اكتب اسم القطعة يدوياً',
-                  onQuickSelected: (val) {
-                    setState(() {
-                      selectedPart = val;
-                      if (val != null) {
-                        customPartController.text = val;
-                      }
-                    });
-                  },
-                  onEnableManual: () {
-                    setState(() => isCustomPart = !isCustomPart);
-                  },
-                ),
-                const SizedBox(height: AppSpaces.md),
-
-                _buildDropdownWithManual(
-                  fieldKey: 'category',
-                  label: 'التصنيف',
-                  items: categories,
-                  value: selectedCategory,
-                  isCustom: isCustomCategory,
-                  customController: customCategoryController,
-                  customHint: 'أدخل التصنيف يدوياً',
-                  onChanged: (val) {
-                    setState(() {
-                      selectedCategory = val;
-                      isCustomCategory = (val == _manualOption);
-                      if (!isCustomCategory) {
-                        customCategoryController.clear();
-                      }
-                    });
-                  },
-                ),
-                const SizedBox(height: AppSpaces.md),
-
-                _buildDropdownWithManual(
-                  fieldKey: 'status',
-                  label: 'الحالة',
-                  items: statuses,
-                  value: selectedStatus,
-                  isCustom: isCustomStatus,
-                  customController: customStatusController,
-                  customHint: 'أدخل الحالة يدوياً',
-                  onChanged: (val) {
-                    setState(() {
-                      selectedStatus = val;
-                      isCustomStatus = (val == _manualOption);
-                      if (!isCustomStatus) {
-                        customStatusController.clear();
-                      }
-                    });
-                  },
-                ),
-                const SizedBox(height: AppSpaces.md),
-
-                _buildDropdownWithManual(
-                  fieldKey: 'warehouse',
-                  label: 'المستودع',
-                  items: warehouses,
-                  value: selectedWarehouse,
-                  isCustom: isCustomWarehouse,
-                  customController: customWarehouseController,
-                  customHint: 'أدخل اسم المستودع يدوياً',
-                  onChanged: (val) {
-                    if (val == null) return;
-                    setState(() {
-                      selectedWarehouse = val;
-                      isCustomWarehouse = (val == _manualOption);
-                      if (!isCustomWarehouse) {
-                        customWarehouseController.text = val;
-                      }
-                    });
-                  },
-                ),
-                const SizedBox(height: AppSpaces.md),
-
-                TextFormField(
-                  controller: serialNumberController,
-                  decoration: InputDecoration(
-                    labelText: 'الرقم التسلسلي (اختياري)',
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    suffixIcon: IconButton(
-                      icon: const Icon(Icons.qr_code_scanner),
-                      onPressed: () async {
-                        final code = await Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => const QRScanPage(),
-                          ),
-                        );
-                        if (code != null) {
-                          setState(() {
-                            serialNumberController.text = code.toString();
-                          });
+      body: AbsorbPointer(
+        absorbing: !_draftReady,
+        child: GestureDetector(
+          onTap: () {
+            if (_activeSuggestionField != null) {
+              setState(() => _activeSuggestionField = null);
+            }
+          },
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(AppSpaces.md),
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _buildDropdownWithManual(
+                    fieldKey: 'brand',
+                    label: 'البراند',
+                    items: brands,
+                    value: selectedBrand,
+                    isCustom: isCustomBrand,
+                    customController: customBrandController,
+                    customHint: 'أدخل اسم البراند يدوياً',
+                    isLoading: isBrandsLoading,
+                    onChanged: (val) {
+                      setState(() {
+                        selectedBrand = val;
+                        isCustomBrand = (val == _manualOption);
+                        if (!isCustomBrand) {
+                          customBrandController.clear();
                         }
-                      },
+                        selectedModel = null;
+                        customModelController.clear();
+                      });
+                      if (val != null && val != _manualOption) {
+                        _fetchModels(val);
+                      } else {
+                        setState(() => models = [_manualOption]);
+                      }
+                    },
+                  ),
+                  const SizedBox(height: AppSpaces.md),
+
+                  // الموديل: يدوي افتراضياً مع إمكانية التحديد من القائمة
+                  _buildDefaultManualWithQuickPick(
+                    fieldKey: 'model',
+                    label: 'الموديل',
+                    quickItems: models,
+                    selectedQuickValue: selectedModel,
+                    isManualMode: isCustomModel,
+                    manualController: customModelController,
+                    manualHint: 'اكتب اسم الموديل يدوياً',
+                    isLoading: isModelsLoading,
+                    onQuickSelected: (val) {
+                      setState(() {
+                        selectedModel = val;
+                        if (val != null) {
+                          customModelController.text = val;
+                        }
+                      });
+                      _scheduleDraftSave();
+                    },
+                    onEnableManual: () {
+                      setState(() => isCustomModel = !isCustomModel);
+                      _scheduleDraftSave();
+                    },
+                  ),
+                  const SizedBox(height: AppSpaces.md),
+
+                  // سنة الصنع اختيار من القائمة فقط.
+                  DropdownButtonFormField<String>(
+                    initialValue: years.contains(selectedYear) ? selectedYear : null,
+                    isExpanded: true,
+                    decoration: InputDecoration(
+                      labelText: 'سنة الصنع',
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
+                    items: years
+                        .map((year) => DropdownMenuItem<String>(
+                              value: year,
+                              child: Text(year),
+                            ))
+                        .toList(),
+                    onChanged: (year) {
+                      setState(() => selectedYear = year);
+                      _scheduleDraftSave();
+                    },
+                    validator: (year) => year == null || year.isEmpty
+                        ? 'يرجى اختيار سنة الصنع'
+                        : null,
                   ),
-                  onTap: () =>
-                      setState(() => _activeSuggestionField = 'serial'),
-                  onChanged: (_) =>
-                      setState(() => _activeSuggestionField = 'serial'),
-                ),
-                _buildSuggestionsBar(
-                  fieldKey: 'serial',
-                  currentQuery: serialNumberController.text,
-                  onSuggestionTap: (s) =>
-                      setState(() => serialNumberController.text = s),
-                ),
-                const SizedBox(height: AppSpaces.md),
+                  const SizedBox(height: AppSpaces.md),
 
-                TextFormField(
-                  controller: priceController,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
+                  // اسم القطعة: يدوي افتراضياً مع إمكانية التحديد من القائمة
+                  _buildDefaultManualWithQuickPick(
+                    fieldKey: 'part',
+                    label: 'اسم القطعة',
+                    quickItems: partsList,
+                    selectedQuickValue: selectedPart,
+                    isManualMode: isCustomPart,
+                    manualController: customPartController,
+                    manualHint: 'اكتب اسم القطعة يدوياً',
+                    onQuickSelected: (val) {
+                      setState(() {
+                        selectedPart = val;
+                        if (val != null) {
+                          customPartController.text = val;
+                        }
+                      });
+                    },
+                    onEnableManual: () {
+                      setState(() => isCustomPart = !isCustomPart);
+                      _scheduleDraftSave();
+                    },
                   ),
-                  decoration: InputDecoration(
-                    labelText: 'السعر (بالدولار)',
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
+                  const SizedBox(height: AppSpaces.md),
+
+                  _buildDropdownWithManual(
+                    fieldKey: 'category',
+                    label: 'التصنيف',
+                    items: categories,
+                    value: selectedCategory,
+                    isCustom: isCustomCategory,
+                    customController: customCategoryController,
+                    customHint: 'أدخل التصنيف يدوياً',
+                    onChanged: (val) {
+                      setState(() {
+                        selectedCategory = val;
+                        isCustomCategory = (val == _manualOption);
+                        if (!isCustomCategory) {
+                          customCategoryController.clear();
+                        }
+                      });
+                    },
+                  ),
+                  const SizedBox(height: AppSpaces.md),
+
+                  _buildDropdownWithManual(
+                    fieldKey: 'status',
+                    label: 'الحالة',
+                    items: statuses,
+                    value: selectedStatus,
+                    isCustom: isCustomStatus,
+                    customController: customStatusController,
+                    customHint: 'أدخل الحالة يدوياً',
+                    onChanged: (val) {
+                      setState(() {
+                        selectedStatus = val;
+                        isCustomStatus = (val == _manualOption);
+                        if (!isCustomStatus) {
+                          customStatusController.clear();
+                        }
+                      });
+                    },
+                  ),
+                  const SizedBox(height: AppSpaces.md),
+
+                  _buildDropdownWithManual(
+                    fieldKey: 'warehouse',
+                    label: 'المستودع',
+                    items: warehouses,
+                    value: selectedWarehouse,
+                    isCustom: isCustomWarehouse,
+                    customController: customWarehouseController,
+                    customHint: 'أدخل اسم المستودع يدوياً',
+                    onChanged: (val) {
+                      if (val == null) return;
+                      setState(() {
+                        selectedWarehouse = val;
+                        isCustomWarehouse = (val == _manualOption);
+                        if (!isCustomWarehouse) {
+                          customWarehouseController.text = val;
+                        }
+                      });
+                    },
+                  ),
+                  const SizedBox(height: AppSpaces.md),
+
+                  TextFormField(
+                    controller: serialNumberController,
+                    decoration: InputDecoration(
+                      labelText: 'الرقم التسلسلي (اختياري)',
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      suffixIcon: IconButton(
+                        icon: const Icon(Icons.qr_code_scanner),
+                        onPressed: () async {
+                          final code = await Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const QRScanPage(),
+                            ),
+                          );
+                          if (code != null) {
+                            setState(() {
+                              serialNumberController.text = code.toString();
+                            });
+                          }
+                        },
+                      ),
                     ),
+                    onTap: () =>
+                        setState(() => _activeSuggestionField = 'serial'),
+                    onChanged: (_) =>
+                        setState(() => _activeSuggestionField = 'serial'),
                   ),
-                  onTap: () => setState(() => _activeSuggestionField = 'price'),
-                  onChanged: (_) =>
-                      setState(() => _activeSuggestionField = 'price'),
-                  validator: (val) {
-                    if (val == null || val.trim().isEmpty) {
-                      return 'يرجى إدخال السعر';
-                    }
-                    if (double.tryParse(val.trim()) == null) {
-                      return 'أدخل رقماً صحيحاً للسعر';
-                    }
-                    return null;
-                  },
-                ),
-                _buildSuggestionsBar(
-                  fieldKey: 'price',
-                  currentQuery: priceController.text,
-                  onSuggestionTap: (s) =>
-                      setState(() => priceController.text = s),
-                ),
-                const SizedBox(height: AppSpaces.md),
+                  _buildSuggestionsBar(
+                    fieldKey: 'serial',
+                    currentQuery: serialNumberController.text,
+                    onSuggestionTap: (s) =>
+                        setState(() => serialNumberController.text = s),
+                  ),
+                  const SizedBox(height: AppSpaces.md),
 
-                TextFormField(
-                  controller: countController,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  decoration: InputDecoration(
-                    labelText: 'عدد القطع',
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
+                  TextFormField(
+                    controller: priceController,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
                     ),
+                    decoration: InputDecoration(
+                      labelText: 'السعر (بالدولار)',
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    onTap: () =>
+                        setState(() => _activeSuggestionField = 'price'),
+                    onChanged: (_) =>
+                        setState(() => _activeSuggestionField = 'price'),
+                    validator: (val) {
+                      if (val == null || val.trim().isEmpty) {
+                        return 'يرجى إدخال السعر';
+                      }
+                      if (double.tryParse(val.trim()) == null) {
+                        return 'أدخل رقماً صحيحاً للسعر';
+                      }
+                      return null;
+                    },
                   ),
-                  onTap: () => setState(() => _activeSuggestionField = 'count'),
-                  onChanged: (_) =>
-                      setState(() => _activeSuggestionField = 'count'),
-                  validator: (val) {
-                    final parsed = int.tryParse(val?.trim() ?? '');
-                    if (parsed == null || parsed < 1) {
-                      return 'يرجى إدخال عدد قطع صحيح (1 أو أكثر)';
-                    }
-                    return null;
-                  },
-                ),
-                _buildSuggestionsBar(
-                  fieldKey: 'count',
-                  currentQuery: countController.text,
-                  onSuggestionTap: (s) =>
-                      setState(() => countController.text = s),
-                ),
-                const SizedBox(height: AppSpaces.md),
-
-                OutlinedButton.icon(
-                  onPressed: isSubmitting ? null : _pickImages,
-                  icon: const Icon(Icons.add_photo_alternate),
-                  label: Text(
-                    _pickedImages.isEmpty
-                        ? 'اختيار صور القطعة *'
-                        : 'إضافة صور أخرى (${_pickedImages.length})',
+                  _buildSuggestionsBar(
+                    fieldKey: 'price',
+                    currentQuery: priceController.text,
+                    onSuggestionTap: (s) =>
+                        setState(() => priceController.text = s),
                   ),
-                ),
-                _buildImagesPreview(),
-                const SizedBox(height: AppSpaces.lg),
+                  const SizedBox(height: AppSpaces.md),
 
-                _buildAnimatedSubmitButton(),
-              ],
+                  TextFormField(
+                    controller: countController,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    decoration: InputDecoration(
+                      labelText: 'عدد القطع',
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    onTap: () =>
+                        setState(() => _activeSuggestionField = 'count'),
+                    onChanged: (_) =>
+                        setState(() => _activeSuggestionField = 'count'),
+                    validator: (val) {
+                      final parsed = int.tryParse(val?.trim() ?? '');
+                      if (parsed == null || parsed < 1) {
+                        return 'يرجى إدخال عدد قطع صحيح (1 أو أكثر)';
+                      }
+                      return null;
+                    },
+                  ),
+                  _buildSuggestionsBar(
+                    fieldKey: 'count',
+                    currentQuery: countController.text,
+                    onSuggestionTap: (s) =>
+                        setState(() => countController.text = s),
+                  ),
+                  const SizedBox(height: AppSpaces.md),
+
+                  _buildImagesPickerAndDropSection(),
+                  const SizedBox(height: AppSpaces.lg),
+
+                  _buildAnimatedSubmitButton(),
+                ],
+              ),
             ),
           ),
         ),

@@ -1,3 +1,4 @@
+import 'package:parttec/Widgets/cached_image.dart';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -127,7 +128,7 @@ class _ProfilePageState extends State<ProfilePage> {
       avatarProvider = MemoryImage(_pickedImageBytes!);
     } else if (userProv.profile?.imageUrl != null &&
         userProv.profile!.imageUrl!.trim().isNotEmpty) {
-      avatarProvider = NetworkImage(userProv.profile!.imageUrl!);
+      avatarProvider = AppCachedImageProvider(userProv.profile!.imageUrl!);
     }
 
     return Scaffold(
@@ -183,10 +184,10 @@ class _ProfilePageState extends State<ProfilePage> {
                     ),
                     GestureDetector(
                       onTap: _pickImage,
-                      child: CircleAvatar(
+                      child: const CircleAvatar(
                         radius: 18,
                         backgroundColor: AppColors.bgGradientB,
-                        child: const Icon(Icons.edit,
+                        child: Icon(Icons.edit,
                             color: Colors.white, size: 18),
                       ),
                     )

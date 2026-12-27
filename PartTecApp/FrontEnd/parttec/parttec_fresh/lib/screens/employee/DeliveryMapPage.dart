@@ -8,11 +8,11 @@ class DeliveryMapPage extends StatelessWidget {
   final String customerName;
 
   const DeliveryMapPage({
-    Key? key,
+    super.key,
     required this.lat,
     required this.lng,
     required this.customerName,
-  }) : super(key: key);
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -30,7 +30,7 @@ class DeliveryMapPage extends StatelessWidget {
         children: [
           TileLayer(
             urlTemplate: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
-            subdomains: ['a', 'b', 'c'],
+            subdomains: const ['a', 'b', 'c'],
           ),
           MarkerLayer(
             markers: [
@@ -38,7 +38,7 @@ class DeliveryMapPage extends StatelessWidget {
                 width: 80,
                 height: 80,
                 point: location,
-                child: Icon(Icons.location_on, color: Colors.red, size: 40),
+                child: const Icon(Icons.location_on, color: Colors.red, size: 40),
               ),
             ],
           ),

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
@@ -11,7 +12,7 @@ class OrderProvider with ChangeNotifier {
   List<Map<String, dynamic>> _userOrders = [];
   bool _loadingUserOrders = false;
   String? _userOrdersError;
-  bool _deletingOrder = false;
+  final bool _deletingOrder = false;
 
   List<Map<String, dynamic>> get userOrders => _userOrders;
   bool get loadingUserOrders => _loadingUserOrders;
@@ -229,19 +230,19 @@ class OrderProvider with ChangeNotifier {
   Map<String, dynamic> _decodeToMapBytes(List<int> bodyBytes) {
     final raw = jsonDecode(utf8.decode(bodyBytes));
     return (raw is Map)
-        ? Map<String, dynamic>.from(raw as Map)
+        ? Map<String, dynamic>.from(raw)
         : <String, dynamic>{};
   }
 
   Map<String, dynamic> _decodeToMapString(String body) {
     final raw = jsonDecode(body);
     return (raw is Map)
-        ? Map<String, dynamic>.from(raw as Map)
+        ? Map<String, dynamic>.from(raw)
         : <String, dynamic>{};
   }
 
-  MediaType _guessImageMediaType(File image) {
-    final lower = image.path.toLowerCase();
+  MediaType _guessImageMediaType(String filename) {
+    final lower = filename.toLowerCase();
     if (lower.endsWith('.png')) return MediaType('image', 'png');
     if (lower.endsWith('.webp')) return MediaType('image', 'webp');
     if (lower.endsWith('.gif')) return MediaType('image', 'gif');
@@ -522,6 +523,8 @@ class OrderProvider with ChangeNotifier {
     required String carYear,
     required String serialNumber,
     File? image,
+    Uint8List? imageBytes,
+    String? imageName,
     String? notes,
     String? authToken,
   }) async {
@@ -564,12 +567,24 @@ class OrderProvider with ChangeNotifier {
         if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
       });
 
-      if (image != null) {
+      if (imageBytes != null && imageBytes.isNotEmpty) {
+        final filename = imageName?.trim().isNotEmpty == true
+            ? imageName!.trim()
+            : 'request_image.jpg';
+        req.files.add(
+          http.MultipartFile.fromBytes(
+            'image',
+            imageBytes,
+            filename: filename,
+            contentType: _guessImageMediaType(filename),
+          ),
+        );
+      } else if (image != null) {
         req.files.add(
           await http.MultipartFile.fromPath(
             'image',
             image.path,
-            contentType: _guessImageMediaType(image),
+            contentType: _guessImageMediaType(image.path),
           ),
         );
       }

@@ -66,7 +66,7 @@ class MyApp extends StatelessWidget {
       title: 'PartTec',
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(),
-      home: SplashPage(),
+      home: const SplashPage(),
     );
   }
 }

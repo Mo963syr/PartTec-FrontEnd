@@ -1,3 +1,4 @@
+import 'package:parttec/Widgets/cached_image.dart';
 import 'package:flutter/material.dart';
 import '../../utils/app_settings.dart';
 import 'package:http/http.dart' as http;
@@ -146,7 +147,7 @@ class _AddedPartsPageState extends State<AddedPartsPage>
                       setDialogState(() => currentIdx = idx);
                     },
                     itemBuilder: (_, idx) => InteractiveViewer(
-                      child: Image.network(
+                      child: CachedImage.network(
                         images[idx],
                         fit: BoxFit.contain,
                         errorBuilder: (_, __, ___) => const Center(
@@ -190,7 +191,7 @@ class _AddedPartsPageState extends State<AddedPartsPage>
         onTap: () => _openImageGalleryDialog(context, images, 0, partName),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(8),
-          child: Image.network(
+          child: CachedImage.network(
             images.first,
             width: 84,
             height: 84,
@@ -221,7 +222,7 @@ class _AddedPartsPageState extends State<AddedPartsPage>
               children: [
                 ClipRRect(
                   borderRadius: BorderRadius.circular(8),
-                  child: Image.network(
+                  child: CachedImage.network(
                     images[imgIndex],
                     width: 84,
                     height: 84,
@@ -440,8 +441,7 @@ class _AddedPartsPageState extends State<AddedPartsPage>
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   // صور القطعة من مصفوفة images
-                                  _buildPartImagesWidget(
-                                      context, images, name),
+                                  _buildPartImagesWidget(context, images, name),
                                   const SizedBox(width: 12),
 
                                   // تفاصيل القطعة

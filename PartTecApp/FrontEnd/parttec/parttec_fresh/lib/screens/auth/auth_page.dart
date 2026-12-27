@@ -387,8 +387,9 @@ class _AuthPageState extends State<AuthPage>
                                                     validator: (v) {
                                                       final base =
                                                           _vPassword(v);
-                                                      if (base != null)
+                                                      if (base != null) {
                                                         return base;
+                                                      }
                                                       if (v != _passCtrl.text) {
                                                         return 'كلمتا المرور غير متطابقتين';
                                                       }

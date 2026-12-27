@@ -7,6 +7,8 @@ import '../../utils/session_store.dart';
 import '../order/SellerOrderDetailsPage.dart';
 
 class DeliveredOrdersPage extends StatefulWidget {
+  const DeliveredOrdersPage({super.key});
+
   @override
   State<DeliveredOrdersPage> createState() => _DeliveredOrdersPageState();
 }
@@ -137,7 +139,7 @@ class _DeliveredOrdersPageState extends State<DeliveredOrdersPage>
           alignment: BarChartAlignment.center,
           barTouchData: BarTouchData(enabled: true),
           titlesData: FlTitlesData(
-            leftTitles: AxisTitles(
+            leftTitles: const AxisTitles(
                 sideTitles: SideTitles(showTitles: true, reservedSize: 40)),
             bottomTitles: AxisTitles(
               sideTitles: SideTitles(

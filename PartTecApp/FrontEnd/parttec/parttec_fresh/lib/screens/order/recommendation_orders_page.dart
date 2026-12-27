@@ -1,3 +1,4 @@
+import 'package:parttec/Widgets/cached_image.dart';
 import 'package:flutter/material.dart';
 import '../../theme/app_theme.dart';
 import 'package:provider/provider.dart';
@@ -38,7 +39,7 @@ class _RecommendationOrdersPageState extends State<RecommendationOrdersPage> {
   }
 
   void _showOfferForm(BuildContext context, String orderId) {
-    final _formKey = GlobalKey<FormState>();
+    final formKey = GlobalKey<FormState>();
     final TextEditingController priceController = TextEditingController();
     final TextEditingController descController = TextEditingController();
     final TextEditingController imageUrlController = TextEditingController();
@@ -49,7 +50,7 @@ class _RecommendationOrdersPageState extends State<RecommendationOrdersPage> {
         return AlertDialog(
           title: const Text('إضافة عرض للطلب'),
           content: Form(
-            key: _formKey,
+            key: formKey,
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -92,7 +93,7 @@ class _RecommendationOrdersPageState extends State<RecommendationOrdersPage> {
             ElevatedButton(
               child: const Text('حفظ'),
               onPressed: () async {
-                if (_formKey.currentState!.validate()) {
+                if (formKey.currentState!.validate()) {
                   final ok =
                       await context.read<RecommendationsProvider>().addOffer(
                             orderId: orderId,
@@ -206,7 +207,8 @@ class _RecommendationOrdersPageState extends State<RecommendationOrdersPage> {
                       final status = (o['status'] ?? 'قيد البحث').toString();
                       final notes = (o['notes'] ?? '').toString();
                       final List images = o['imageUrls'] ?? [];
-                      final String img = images.isNotEmpty ? images.first.toString() : '';
+                      final String img =
+                          images.isNotEmpty ? images.first.toString() : '';
 
                       return Card(
                         margin: const EdgeInsets.all(12),
@@ -214,7 +216,7 @@ class _RecommendationOrdersPageState extends State<RecommendationOrdersPage> {
                           leading: img.isNotEmpty
                               ? ClipRRect(
                                   borderRadius: BorderRadius.circular(6),
-                                  child: Image.network(
+                                  child: CachedImage.network(
                                     img,
                                     width: 48,
                                     height: 48,

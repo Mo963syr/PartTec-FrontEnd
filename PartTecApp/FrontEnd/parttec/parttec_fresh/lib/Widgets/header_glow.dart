@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 class HeaderGlow extends StatelessWidget {
-  const HeaderGlow();
+  const HeaderGlow({super.key});
   @override
   Widget build(BuildContext context) {
     return Stack(

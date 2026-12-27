@@ -10,10 +10,10 @@ class PaymentTestPage extends StatefulWidget {
   final int amount;
 
   const PaymentTestPage({
-    Key? key,
+    super.key,
     required this.orderId,
     required this.amount,
-  }) : super(key: key);
+  });
 
   @override
   State<PaymentTestPage> createState() => _PaymentTestPageState();

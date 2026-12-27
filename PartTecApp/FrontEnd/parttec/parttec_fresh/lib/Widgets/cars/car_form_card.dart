@@ -309,7 +309,7 @@ class _CarFormCardState extends State<CarFormCard>
                       ),
                     )
                     .toList(),
-                value: selectedYear,
+                initialValue: selectedYear,
                 onChanged: (v) => setState(() => selectedYear = v),
               ),
 

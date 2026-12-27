@@ -1,3 +1,4 @@
+import 'package:parttec/Widgets/cached_image.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -21,10 +22,10 @@ class _MyOffersOrdersPageState extends State<MyOffersOrdersPage> {
   }
 
   Future<void> _handleDeleteSpecificOrder(
-      BuildContext context,
-      String orderId,
-      OrderProvider provider,
-      ) async {
+    BuildContext context,
+    String orderId,
+    OrderProvider provider,
+  ) async {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
@@ -107,7 +108,8 @@ class _MyOffersOrdersPageState extends State<MyOffersOrdersPage> {
                     index: i,
                     status: order['status'] ?? '',
                     expanded: order['expanded'] == true,
-                    items: List<Map<String, dynamic>>.from(order['items'] ?? []),
+                    items:
+                        List<Map<String, dynamic>>.from(order['items'] ?? []),
                     isDeleting: provider.isDeletingSpecificOrder(orderId),
                     onToggle: (v) {
                       provider.toggleSpecificOrderExpansion(i, v);
@@ -117,18 +119,18 @@ class _MyOffersOrdersPageState extends State<MyOffersOrdersPage> {
                     },
                     onDelete: orderId.isEmpty
                         ? () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('معرّف الطلب غير موجود'),
-                          backgroundColor: Colors.red,
-                        ),
-                      );
-                    }
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('معرّف الطلب غير موجود'),
+                                backgroundColor: Colors.red,
+                              ),
+                            );
+                          }
                         : () => _handleDeleteSpecificOrder(
-                      context,
-                      orderId,
-                      provider,
-                    ),
+                              context,
+                              orderId,
+                              provider,
+                            ),
                   );
                 },
               ),
@@ -139,8 +141,8 @@ class _MyOffersOrdersPageState extends State<MyOffersOrdersPage> {
     );
   }
 }
-class _SpecificOrderCard extends StatelessWidget {
 
+class _SpecificOrderCard extends StatelessWidget {
   final String orderId;
   final int index;
   final String status;
@@ -179,6 +181,7 @@ class _SpecificOrderCard extends StatelessWidget {
       return 'منذ ${diff.inDays} يوم';
     }
   }
+
   String _buildOrderTitle() {
     if (status == "موافق عليها") {
       return "الطلب رقم ${index + 1} - يتم البحث عن عرض مناسب";
@@ -214,13 +217,14 @@ class _SpecificOrderCard extends StatelessWidget {
   bool get _canDelete {
     return status == 'قيد التجهيز' ||
         status == 'مؤكد' ||
-        status == 'غير معروف'||
+        status == 'غير معروف' ||
         status == 'قيد البحث';
   }
 
   @override
   Widget build(BuildContext context) {
-    final createdAt = items.isNotEmpty ? items.first['createdAt']?.toString() : null;
+    final createdAt =
+        items.isNotEmpty ? items.first['createdAt']?.toString() : null;
     final timeAgoText = _timeAgo(createdAt);
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 8),
@@ -259,9 +263,9 @@ class _SpecificOrderCard extends StatelessWidget {
               spacing: 8,
               runSpacing: 8,
               children: [
-
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
                     color: Colors.grey.shade200,
                     borderRadius: BorderRadius.circular(20),
@@ -284,21 +288,21 @@ class _SpecificOrderCard extends StatelessWidget {
               if (_canDelete)
                 isDeleting
                     ? const SizedBox(
-                  width: 22,
-                  height: 22,
-                  child: Padding(
-                    padding: EdgeInsets.all(2),
-                    child: CircularProgressIndicator(strokeWidth: 2.2),
-                  ),
-                )
+                        width: 22,
+                        height: 22,
+                        child: Padding(
+                          padding: EdgeInsets.all(2),
+                          child: CircularProgressIndicator(strokeWidth: 2.2),
+                        ),
+                      )
                     : IconButton(
-                  tooltip: 'حذف الطلب',
-                  onPressed: onDelete,
-                  icon: const Icon(
-                    Icons.delete_outline_rounded,
-                    color: AppColors.error,
-                  ),
-                ),
+                        tooltip: 'حذف الطلب',
+                        onPressed: onDelete,
+                        icon: const Icon(
+                          Icons.delete_outline_rounded,
+                          color: AppColors.error,
+                        ),
+                      ),
               Icon(
                 expanded ? Icons.expand_less : Icons.expand_more,
                 color: Colors.grey.shade700,
@@ -322,6 +326,7 @@ class _SpecificOrderCard extends StatelessWidget {
     );
   }
 }
+
 class _SpecificOrderItemCard extends StatelessWidget {
   final Map<String, dynamic> item;
 
@@ -330,9 +335,9 @@ class _SpecificOrderItemCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final image = (item['image'] ??
-        (item['imageUrls'] is List && item['imageUrls'].isNotEmpty
-            ? item['imageUrls'][0]
-            : null))
+            (item['imageUrls'] is List && item['imageUrls'].isNotEmpty
+                ? item['imageUrls'][0]
+                : null))
         ?.toString();
 
     final hasImage = image != null && image.isNotEmpty;
@@ -350,34 +355,34 @@ class _SpecificOrderItemCard extends StatelessWidget {
         children: [
           hasImage
               ? ClipRRect(
-            borderRadius: BorderRadius.circular(10),
-            child: Image.network(
-              image!,
-              width: 78,
-              height: 78,
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => Container(
-                width: 78,
-                height: 78,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade200,
                   borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Icon(Icons.image_not_supported_outlined),
-              ),
-            ),
-          )
+                  child: CachedImage.network(
+                    image,
+                    width: 78,
+                    height: 78,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => Container(
+                      width: 78,
+                      height: 78,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade200,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Icon(Icons.image_not_supported_outlined),
+                    ),
+                  ),
+                )
               : Container(
-            width: 78,
-            height: 78,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: Colors.grey.shade200,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: const Icon(Icons.image_not_supported_outlined),
-          ),
+                  width: 78,
+                  height: 78,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade200,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(Icons.image_not_supported_outlined),
+                ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -391,19 +396,22 @@ class _SpecificOrderItemCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 8),
-              //  _InfoRow(label: 'السعر', value: '${item['price'] ?? 'غير محدد'}'),
+                //  _InfoRow(label: 'السعر', value: '${item['price'] ?? 'غير محدد'}'),
                 const SizedBox(height: 6),
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
                   children: [
-                    _MiniSpecChip(text: '${item['manufacturer'] ?? '-'} ${item['model'] ?? '-'} ${item['year'] ?? '-'} '),
+                    _MiniSpecChip(
+                        text:
+                            '${item['manufacturer'] ?? '-'} ${item['model'] ?? '-'} ${item['year'] ?? '-'} '),
                   ],
                 ),
                 _InfoRow(label: 'العدد', value: '${item['count'] ?? '0'}'),
-                _InfoRow(label: 'رقم المركبة', value: '${item['serialNumber'] ?? '-'}'),
+                _InfoRow(
+                    label: 'رقم المركبة',
+                    value: '${item['serialNumber'] ?? '-'}'),
                 _InfoRow(label: 'الملاحظات', value: '${item['notes'] ?? '-'}'),
-
               ],
             ),
           ),
@@ -454,8 +462,9 @@ class _OffersSection extends StatelessWidget {
               ),
             ),
             ...offers.map((offer) {
-              final offerId = (offer['_id'] ?? offer['id'] ?? offer['offerId'] ?? '')
-                  .toString();
+              final offerId =
+                  (offer['_id'] ?? offer['id'] ?? offer['offerId'] ?? '')
+                      .toString();
               final desc = (offer['description'] ?? 'عرض').toString();
               final price = (offer['price'] ?? 'غير محدد').toString();
               final image = (offer['imageUrl'] ?? '').toString();
@@ -464,16 +473,17 @@ class _OffersSection extends StatelessWidget {
               return ListTile(
                 leading: image.isNotEmpty
                     ? ClipRRect(
-                  borderRadius: BorderRadius.circular(6),
-                  child: Image.network(
-                    image,
-                    width: 44,
-                    height: 44,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) =>
-                    const Icon(Icons.local_offer, color: AppColors.primary),
-                  ),
-                )
+                        borderRadius: BorderRadius.circular(6),
+                        child: CachedImage.network(
+                          image,
+                          width: 44,
+                          height: 44,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => const Icon(
+                              Icons.local_offer,
+                              color: AppColors.primary),
+                        ),
+                      )
                     : const Icon(Icons.local_offer, color: AppColors.primary),
                 title: Text(desc),
                 subtitle: Text('السعر: $price — $supplier'),
@@ -491,7 +501,7 @@ class _OffersSection extends StatelessWidget {
                           ok
                               ? '✅ تمت إضافة العرض إلى السلة'
                               : (context.read<OrderProvider>().offersError ??
-                              'فشل إضافة العرض'),
+                                  'فشل إضافة العرض'),
                         ),
                       ),
                     );
@@ -535,6 +545,7 @@ class _InfoRow extends StatelessWidget {
     );
   }
 }
+
 class _MiniSpecChip extends StatelessWidget {
   final String text;
 

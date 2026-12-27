@@ -1,3 +1,4 @@
+import 'package:parttec/Widgets/cached_image.dart';
 import 'package:flutter/material.dart';
 import 'package:parttec/screens/recommendation/request_recommendation_page.dart';
 import 'package:provider/provider.dart';
@@ -58,7 +59,7 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
   late Animation<double> _fabAnimation;
   // نستخدم نفس الكنترولر
   late final TextEditingController _serialController;
-  int _currentPart = 0;
+  final int _currentPart = 0;
 
   // حقول البحث الجديدة
   String _searchQuery = '';
@@ -457,10 +458,12 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
                                   color: Colors.white),
                               onPressed: () async {
                                 if (!await AuthGuard.requireLogin(context,
-                                    action: 'عرض سلة المشتريات')) return;
+                                    action: 'عرض سلة المشتريات')) {
+                                  return;
+                                }
                                 Navigator.push(
                                   context,
-                                  MaterialPageRoute(builder: (_) => CartPage()),
+                                  MaterialPageRoute(builder: (_) => const CartPage()),
                                 ).then((_) => _refresh());
                               },
                             ),
@@ -530,9 +533,9 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
                             ),
                           ),
                         ),
-                        SliverToBoxAdapter(
+                        const SliverToBoxAdapter(
                           child: Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                            padding: EdgeInsets.fromLTRB(16, 12, 16, 8),
                             child: _SectionTitle(title: ''),
                           ),
                         ),
@@ -625,9 +628,9 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
                             ),
                           ),
                         ],
-                        SliverToBoxAdapter(
+                        const SliverToBoxAdapter(
                           child: Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 140),
+                            padding: EdgeInsets.fromLTRB(16, 0, 16, 140),
                             child: MyCarsSection(),
                           ),
                         ),
@@ -640,8 +643,8 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
       endDrawer: Drawer(
         child: SafeArea(
           child: Container(
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
                 colors: [
                   Color.fromARGB(255, 4, 49, 101),
                   Color.fromARGB(255, 34, 89, 215)
@@ -675,7 +678,7 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
                           imageUrl != null && imageUrl.trim().isNotEmpty;
 
                       final ImageProvider? avatarProvider =
-                          hasImage ? NetworkImage(imageUrl) : null;
+                          hasImage ? AppCachedImageProvider(imageUrl) : null;
 
                       return Row(
                         children: [
@@ -741,7 +744,9 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
                         onTap: () async {
                           Navigator.pop(context);
                           if (!await AuthGuard.requireLogin(context,
-                              action: 'عرض الملف الشخصي')) return;
+                              action: 'عرض الملف الشخصي')) {
+                            return;
+                          }
                           await context.read<UserProvider>().fetchMyProfile();
                           if (!context.mounted) return;
                           Navigator.push(
@@ -843,7 +848,9 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
                         color: Colors.red,
                         onTap: () async {
                           if (!await AuthGuard.requireLogin(context,
-                              action: 'حذف الحساب')) return;
+                              action: 'حذف الحساب')) {
+                            return;
+                          }
                           final confirm = await showDialog<bool>(
                             context: context,
                             builder: (context) {
@@ -933,7 +940,9 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
             backgroundColor: Colors.transparent,
             onPressed: () async {
               if (!await AuthGuard.requireLogin(context,
-                  action: 'إرسال طلب قطعة')) return;
+                  action: 'إرسال طلب قطعة')) {
+                return;
+              }
               if (!mounted) return;
               Navigator.push(
                 context,
@@ -980,7 +989,9 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
                     color: _selectedIndex == 1 ? Colors.blue : Colors.grey),
                 onPressed: () async {
                   if (!await AuthGuard.requireLogin(context,
-                      action: 'عرض طلباتك')) return;
+                      action: 'عرض طلباتك')) {
+                    return;
+                  }
                   showModalBottomSheet(
                     context: context,
                     isScrollControlled: true,
@@ -990,12 +1001,12 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
                       initialChildSize: 0.88,
                       maxChildSize: 0.95,
                       minChildSize: 0.6,
-                      builder: (ctx, controller) => ClipRRect(
-                        borderRadius: const BorderRadius.vertical(
+                      builder: (ctx, controller) => const ClipRRect(
+                        borderRadius: BorderRadius.vertical(
                             top: Radius.circular(24)),
                         child: Material(
                           color: Colors.white,
-                          child: const MyOrdersDashboard(),
+                          child: MyOrdersDashboard(),
                         ),
                       ),
                     ),
@@ -1011,11 +1022,13 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
                     color: _selectedIndex == 3 ? Colors.blue : Colors.grey),
                 onPressed: () async {
                   if (!await AuthGuard.requireLogin(context,
-                      action: 'عرض القطع المفضلة')) return;
+                      action: 'عرض القطع المفضلة')) {
+                    return;
+                  }
                   Navigator.push(
                           context,
                           MaterialPageRoute(
-                              builder: (_) => FavoritePartsPage()))
+                              builder: (_) => const FavoritePartsPage()))
                       .then((_) => _refresh());
                   setState(() => _selectedIndex = 3);
                 },
@@ -1028,7 +1041,9 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
                     color: _selectedIndex == 2 ? Colors.blue : Colors.grey),
                 onPressed: () async {
                   if (!await AuthGuard.requireLogin(context,
-                      action: 'عرض سجل الطلبات')) return;
+                      action: 'عرض سجل الطلبات')) {
+                    return;
+                  }
                   Navigator.push(
                     context,
                     MaterialPageRoute(

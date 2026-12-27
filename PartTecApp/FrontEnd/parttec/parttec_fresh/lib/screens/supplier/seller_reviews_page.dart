@@ -1,3 +1,4 @@
+import 'package:parttec/Widgets/cached_image.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../../theme/app_theme.dart';
@@ -28,7 +29,6 @@ class _SellerReviewsPageState extends State<SellerReviewsPage> {
     setState(() => _loading = true);
 
     try {
-
       final id = await SessionStore.userId();
       if (id == null) {
         setState(() {
@@ -39,7 +39,6 @@ class _SellerReviewsPageState extends State<SellerReviewsPage> {
       }
 
       _sellerId = id;
-
 
       final res = await http.get(
         Uri.parse('${AppSettings.serverurl}/reviews/seller/$id'),
@@ -69,57 +68,57 @@ class _SellerReviewsPageState extends State<SellerReviewsPage> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
-          ? Center(child: Text(_error!))
-          : _items.isEmpty
-          ? const Center(child: Text('لا توجد تقييمات بعد'))
-          : ListView.builder(
-        itemCount: _items.length,
-        itemBuilder: (_, i) {
-          final r = _items[i];
-          final rating = (r['rating'] ?? 0).toInt();
-          final part = r['part'] ?? {};
-          final user = r['user'] ?? {};
+              ? Center(child: Text(_error!))
+              : _items.isEmpty
+                  ? const Center(child: Text('لا توجد تقييمات بعد'))
+                  : ListView.builder(
+                      itemCount: _items.length,
+                      itemBuilder: (_, i) {
+                        final r = _items[i];
+                        final rating = (r['rating'] ?? 0).toInt();
+                        final part = r['part'] ?? {};
+                        final user = r['user'] ?? {};
 
-          return Card(
-            child: ListTile(
-              leading: part['imageUrl'] != null
-                  ? CircleAvatar(
-                backgroundImage:
-                NetworkImage(part['imageUrl']),
-              )
-                  : const CircleAvatar(child: Icon(Icons.image)),
-              title: Text(part['name'] ?? 'قطعة'),
-              subtitle: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: List.generate(
-                      5,
-                          (k) => Icon(
-                        k < rating
-                            ? Icons.star
-                            : Icons.star_border,
-                        size: 16,
-                        color: Colors.amber,
-                      ),
+                        return Card(
+                          child: ListTile(
+                            leading: part['imageUrl'] != null
+                                ? CircleAvatar(
+                                    backgroundImage: AppCachedImageProvider(
+                                        part['imageUrl']),
+                                  )
+                                : const CircleAvatar(child: Icon(Icons.image)),
+                            title: Text(part['name'] ?? 'قطعة'),
+                            subtitle: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: List.generate(
+                                    5,
+                                    (k) => Icon(
+                                      k < rating
+                                          ? Icons.star
+                                          : Icons.star_border,
+                                      size: 16,
+                                      color: Colors.amber,
+                                    ),
+                                  ),
+                                ),
+                                if ((r['comment'] ?? '').toString().isNotEmpty)
+                                  Text(r['comment']),
+                                Text(
+                                  'بواسطة: ${user['name'] ?? 'مستخدم'}',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    // استخدم لون النص الضعيف من الثيم بدلاً من الرمادي الصريح
+                                    color: AppColors.textWeak,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
                     ),
-                  ),
-                  if ((r['comment'] ?? '').toString().isNotEmpty)
-                    Text(r['comment']),
-                  Text(
-                    'بواسطة: ${user['name'] ?? 'مستخدم'}',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      // استخدم لون النص الضعيف من الثيم بدلاً من الرمادي الصريح
-                      color: AppColors.textWeak,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
     );
   }
 }

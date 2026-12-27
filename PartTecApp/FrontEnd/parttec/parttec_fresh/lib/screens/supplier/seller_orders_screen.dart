@@ -4,17 +4,22 @@ import '../../controllers/seller_orders_controller.dart';
 import '../../Widgets/order_card.dart';
 
 class SellerOrdersScreen extends StatelessWidget {
-  final controller = Get.put(SellerOrdersController());
+  const SellerOrdersScreen({super.key});
+
+  SellerOrdersController get controller =>
+      Get.find<SellerOrdersController>();
 
   @override
   Widget build(BuildContext context) {
+    Get.put(SellerOrdersController());
+
     return Scaffold(
       backgroundColor: Colors.blue[700],
       body: SafeArea(
         child: Column(
           children: [
             // ===== TOP FILTERS =====
-            SizedBox(height: 10),
+            const SizedBox(height: 10),
 
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -25,7 +30,7 @@ class SellerOrdersScreen extends StatelessWidget {
               ],
             ),
 
-            SizedBox(height: 20),
+            const SizedBox(height: 20),
 
             // ===== STATUS BUTTONS =====
             Row(
@@ -33,13 +38,13 @@ class SellerOrdersScreen extends StatelessWidget {
               children: [statusButton("قيد المعالجة"), statusButton("جديدة")],
             ),
 
-            SizedBox(height: 20),
+            const SizedBox(height: 20),
 
             // ===== ORDERS LIST =====
             Expanded(
               child: Obx(() {
                 if (controller.isLoading.value) {
-                  return Center(child: CircularProgressIndicator());
+                  return const Center(child: CircularProgressIndicator());
                 }
 
                 return ListView.builder(

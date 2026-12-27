@@ -1,3 +1,4 @@
+import 'package:parttec/Widgets/cached_image.dart';
 import 'package:flutter/material.dart';
 import '../../theme/app_theme.dart';
 
@@ -186,8 +187,8 @@ class _OrderItemCard extends StatelessWidget {
           hasImage
               ? ClipRRect(
                   borderRadius: BorderRadius.circular(10),
-                  child: Image.network(
-                    image!,
+                  child: CachedImage.network(
+                    image,
                     width: 78,
                     height: 78,
                     fit: BoxFit.cover,
