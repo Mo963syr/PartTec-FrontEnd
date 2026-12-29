@@ -43,3 +43,19 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Gradle cache
+**/.gradle/
+
+# Build artifacts
+**/build/
+
+# Local Android configuration
+**/local.properties
+
+# Flutter temporary files
+**/.dart_tool/
+.flutter-plugins
+
+# Local source archives
+/lib.zip
